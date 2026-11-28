@@ -1,13 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/shared/constants/merchant_colors.dart';
@@ -17,7 +14,12 @@ import '../../auth/core/application/state/auth_state.dart';
 import '../../auth/signup/application/delete_account_exception.dart';
 import '../../auth/signup/application/providers.dart'
     show deleteCurrentUserProvider;
-import '../application/providers.dart' show portableUserDataExportProvider;
+import '../application/analytics_consent_controller.dart';
+import '../application/providers.dart'
+    show
+        portableExportFileWriterProvider,
+        portableUserDataExportProvider,
+        privacyRepositoryProvider;
 
 /// "Confidentialité des données" screen.
 class DataPrivacyScreen extends ConsumerStatefulWidget {
@@ -31,59 +33,22 @@ class DataPrivacyScreen extends ConsumerStatefulWidget {
 }
 
 class _DataPrivacyScreenState extends ConsumerState<DataPrivacyScreen> {
-  bool _analyticsConsent = false;
-  bool _loadingConsent = true;
-  bool _savingConsent = false;
   bool _requestingExport = false;
   bool _downloadingPortable = false;
   bool _isDeletingAccount = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadConsent();
-  }
-
-  Future<void> _loadConsent() async {
-    final authState = ref.read(authStateProvider);
-    if (authState is! Authenticated) {
-      setState(() => _loadingConsent = false);
-      return;
-    }
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(authState.user.id)
-          .get();
-      final consent = doc.data()?['analyticsConsent'] as bool? ?? false;
-      if (mounted) {
-        setState(() {
-          _analyticsConsent = consent;
-          _loadingConsent = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingConsent = false);
-    }
+  /// Signed-in user id, or null.
+  String? get _uid {
+    final auth = ref.read(authStateProvider);
+    return auth is Authenticated ? auth.user.id : null;
   }
 
   Future<void> _toggleConsent(bool value) async {
-    final authState = ref.read(authStateProvider);
-    if (authState is! Authenticated) return;
-    setState(() {
-      _analyticsConsent = value;
-      _savingConsent = true;
-    });
-    try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(authState.user.id)
-          .set({'analyticsConsent': value}, SetOptions(merge: true));
-    } catch (_) {
-      if (mounted) setState(() => _analyticsConsent = !value);
-    } finally {
-      if (mounted) setState(() => _savingConsent = false);
-    }
+    final uid = _uid;
+    if (uid == null) return;
+    await ref
+        .read(analyticsConsentControllerProvider(uid).notifier)
+        .setConsent(value);
   }
 
   Future<void> _downloadPortableData() async {
@@ -107,15 +72,15 @@ class _DataPrivacyScreenState extends ConsumerState<DataPrivacyScreen> {
           ),
         );
       } else {
-        final dir = await getTemporaryDirectory();
         final safeName = 'yuztoo_donnees_${authState.user.id}.json';
-        final file = File('${dir.path}/$safeName');
-        await file.writeAsString(json, flush: true);
+        final path = await ref
+            .read(portableExportFileWriterProvider)
+            .writeJson(fileName: safeName, json: json);
         await SharePlus.instance.share(
           ShareParams(
             files: [
               XFile(
-                file.path,
+                path,
                 mimeType: 'application/json',
                 name: safeName,
               ),
@@ -159,15 +124,10 @@ class _DataPrivacyScreenState extends ConsumerState<DataPrivacyScreen> {
     if (authState is! Authenticated) return;
     setState(() => _requestingExport = true);
     try {
-      await FirebaseFirestore.instance
-          .collection('data_export_requests')
-          .doc(authState.user.id)
-          .set({
-        'uid': authState.user.id,
-        'email': authState.user.email ?? '',
-        'requestedAt': FieldValue.serverTimestamp(),
-        'status': 'pending',
-      });
+      await ref.read(privacyRepositoryProvider).requestDataExport(
+            uid: authState.user.id,
+            email: authState.user.email,
+          );
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -274,6 +234,25 @@ class _DataPrivacyScreenState extends ConsumerState<DataPrivacyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final uid = ref.watch(authStateProvider) is Authenticated ? _uid : null;
+    if (uid != null) {
+      ref.listen(analyticsConsentControllerProvider(uid), (prev, next) {
+        final failedNow = next is ConsentReady && next.lastSaveFailed;
+        final failedBefore = prev is ConsentReady && prev.lastSaveFailed;
+        if (failedNow && !failedBefore && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Impossible d\'enregistrer votre choix. Réessayez.',
+                style: GoogleFonts.outfit(color: Colors.white),
+              ),
+              backgroundColor: Colors.red[700],
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      });
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: MerchantColors.bgHeader,
@@ -421,16 +400,39 @@ class _DataPrivacyScreenState extends ConsumerState<DataPrivacyScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          _loadingConsent
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                      color: MerchantColors.gold, strokeWidth: 2),
-                )
-              : Switch(
-                  value: _analyticsConsent,
-                  onChanged: _savingConsent ? null : _toggleConsent,
+          _buildConsentControl(),
+        ],
+      ),
+    );
+  }
+
+  /// Loading spinner, "unknown" + Réessayer after a failed read (never a
+  /// fake "off"), or the switch (disabled while a save is in flight).
+  Widget _buildConsentControl() {
+    final uid = ref.watch(authStateProvider) is Authenticated ? _uid : null;
+    final state = uid == null
+        ? const ConsentReady(confirmed: false)
+        : ref.watch(analyticsConsentControllerProvider(uid));
+    return switch (state) {
+      ConsentLoading() => const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+              color: MerchantColors.gold, strokeWidth: 2),
+        ),
+      ConsentUnavailable() => TextButton(
+          onPressed: () => ref
+              .read(analyticsConsentControllerProvider(uid!).notifier)
+              .retry(),
+          child: Text(
+            'Réessayer',
+            style: GoogleFonts.outfit(
+                color: MerchantColors.gold, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ConsentReady(:final value, :final saving) => Switch(
+                  value: value,
+                  onChanged: saving ? null : _toggleConsent,
                   activeThumbColor: MerchantColors.gold,
                   trackColor: WidgetStateProperty.resolveWith(
                     (states) => states.contains(WidgetState.selected)
@@ -438,9 +440,7 @@ class _DataPrivacyScreenState extends ConsumerState<DataPrivacyScreen> {
                         : Colors.white.withValues(alpha: 0.1),
                   ),
                 ),
-        ],
-      ),
-    );
+    };
   }
 
   Widget _buildInfoItems() {
