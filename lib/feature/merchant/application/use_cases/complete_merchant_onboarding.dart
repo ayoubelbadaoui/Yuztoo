@@ -1,5 +1,5 @@
 import '../../domain/entities/merchant.dart';
-import '../../domain/repositories/merchant_repository.dart';
+import '../../domain/repositories/merchant_creator.dart';
 import '../../../../core/domain/core/result.dart';
 import '../../../../core/domain/entities/french_commune.dart';
 
@@ -12,7 +12,7 @@ import '../../../../core/domain/entities/french_commune.dart';
 class CompleteMerchantOnboarding {
   const CompleteMerchantOnboarding(this.merchantRepository);
 
-  final MerchantRepository merchantRepository;
+  final MerchantCreator merchantRepository;
 
   Future<Result<Merchant>> call({
     required String userId,

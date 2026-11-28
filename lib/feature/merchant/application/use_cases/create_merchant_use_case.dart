@@ -1,6 +1,6 @@
 import '../../domain/entities/merchant.dart';
 import '../../domain/merchant_failure.dart';
-import '../../domain/repositories/merchant_repository.dart';
+import '../../domain/repositories/merchant_creator.dart';
 import '../../../../core/domain/core/result.dart';
 import '../../../../core/domain/core/either.dart';
 
@@ -13,7 +13,7 @@ import '../../../../core/domain/core/either.dart';
 class CreateMerchantUseCase {
   const CreateMerchantUseCase(this._repository);
 
-  final MerchantRepository _repository;
+  final MerchantCreator _repository;
 
   Future<Result<Merchant>> call({
     required String ownerUid,

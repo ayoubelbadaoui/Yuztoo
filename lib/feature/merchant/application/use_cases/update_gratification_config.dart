@@ -1,11 +1,11 @@
 import '../../../../core/domain/core/result.dart';
 import '../../domain/entities/client_gratification_config.dart';
-import '../../domain/repositories/merchant_repository.dart';
+import '../../domain/repositories/gratification_config_writer.dart';
 
 class UpdateGratificationConfig {
   const UpdateGratificationConfig(this._repository);
 
-  final MerchantRepository _repository;
+  final GratificationConfigWriter _repository;
 
   Future<Result<void>> call({
     required String merchantId,

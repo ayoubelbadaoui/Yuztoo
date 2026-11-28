@@ -1,13 +1,13 @@
 import '../../../../core/domain/core/result.dart';
 import '../../../merchant/domain/entities/loyalty_program_config.dart';
 import '../../../merchant/domain/entities/merchant.dart';
-import '../../../merchant/domain/repositories/merchant_repository.dart';
+import '../../../merchant/domain/repositories/merchant_updater.dart';
 
 /// Persists loyalty questionnaire + keeps Rappels passage auto-validation in sync.
 class UpdateMerchantLoyaltyProgram {
   const UpdateMerchantLoyaltyProgram(this._repository);
 
-  final MerchantRepository _repository;
+  final MerchantUpdater _repository;
 
   Future<Result<Merchant>> call({
     required String merchantId,

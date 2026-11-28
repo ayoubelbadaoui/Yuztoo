@@ -4,7 +4,7 @@ import '../../../../core/domain/entities/french_commune.dart';
 import '../../domain/entities/merchant.dart';
 import '../../domain/entities/mobility_accessibility.dart';
 import '../../domain/merchant_failure.dart';
-import '../../domain/repositories/merchant_repository.dart';
+import '../../domain/repositories/merchant_updater.dart';
 import '../../../storage/application/use_cases/upload_banner.dart';
 import '../../../storage/application/use_cases/upload_logo.dart';
 
@@ -20,7 +20,7 @@ class UpdateStorefront {
     required this.uploadBanner,
   });
 
-  final MerchantRepository merchantRepository;
+  final MerchantUpdater merchantRepository;
   final UploadLogo uploadLogo;
   final UploadBanner uploadBanner;
 

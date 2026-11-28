@@ -2,13 +2,13 @@ import '../../../../core/domain/core/either.dart';
 import '../../../../core/domain/core/failure.dart';
 import '../../../../core/domain/core/result.dart';
 import '../../../merchant/domain/entities/merchant_storefront_link.dart';
-import '../../../merchant/domain/repositories/merchant_repository.dart';
+import '../../../merchant/domain/repositories/merchant_updater.dart';
 
 /// Persists custom vitrine links on the merchant Firestore document.
 class UpdateMerchantStorefrontLinks {
   const UpdateMerchantStorefrontLinks(this._repository);
 
-  final MerchantRepository _repository;
+  final MerchantUpdater _repository;
 
   Future<Result<Unit>> call({
     required String merchantId,

@@ -1,38 +1,23 @@
 import '../../../../core/domain/core/result.dart';
-import '../../../../core/domain/entities/french_commune.dart';
-import '../entities/merchant_storefront_link.dart';
-import '../entities/client_gratification_config.dart';
-import '../entities/loyalty_program_config.dart';
 import '../entities/merchant.dart';
-import '../entities/mobility_accessibility.dart';
+import 'gratification_config_writer.dart';
+import 'merchant_creator.dart';
+import 'merchant_updater.dart';
+
+export 'gratification_config_writer.dart';
+export 'merchant_creator.dart';
+export 'merchant_updater.dart';
 
 /// Repository interface for merchant operations in Firestore.
 ///
 /// This interface is in the domain layer and contains no Firebase types.
 /// Implementations should be in the infrastructure layer.
-abstract class MerchantRepository {
-  /// Check if a merchant already exists for the given owner UID.
-  ///
-  /// [ownerUid] - User ID of the merchant owner
-  ///
-  /// Returns Result<bool> - true if merchant exists, false otherwise
-  Future<Result<bool>> merchantExists(String ownerUid);
-
-  /// Create a merchant document and link it to the user atomically.
-  ///
-  /// This operation uses a Firestore batch write to ensure atomicity:
-  /// - Creates merchant document in /merchants/{merchantId}
-  /// - Updates user document in /users/{uid} with merchant_id field
-  ///
-  /// [merchant] - Merchant entity to create
-  /// [userId] - User ID to link the merchant to
-  ///
-  /// Returns Result<Merchant> on success, Result with failure on error
-  Future<Result<Merchant>> createMerchantAndLinkUser({
-    required Merchant merchant,
-    required String userId,
-  });
-
+///
+/// Full contract. Clients that need only one capability depend on the narrow
+/// interface instead ([MerchantUpdater], [MerchantCreator],
+/// [GratificationConfigWriter]) so their test doubles implement only that.
+abstract class MerchantRepository
+    implements MerchantUpdater, MerchantCreator, GratificationConfigWriter {
   /// Get merchant by owner UID.
   ///
   /// [ownerUid] - User ID of the merchant owner
@@ -92,68 +77,5 @@ abstract class MerchantRepository {
   Future<Result<Unit>> linkExistingMerchantToUser({
     required String merchantId,
     required String userId,
-  });
-
-  /// Update merchant storefront fields.
-  ///
-  /// Updates display_name, description, categories, logo_url, phone, address,
-  /// website_url, banner_url, and hours in Firestore.
-  ///
-  /// [merchantId] - ID of the merchant to update
-  /// [displayName] - Display name for storefront (optional)
-  /// [description] - Business description (optional)
-  /// [categories] - List of categories (optional)
-  /// [logoUrl] - Logo URL from Firebase Storage (optional)
-  /// [phone] - Business phone (optional)
-  /// [address] - Business address (optional)
-  /// [websiteUrl] - Website URL (optional)
-  /// [bannerUrl] - Banner image URL from Firebase Storage (optional)
-  /// [newsImageUrls] - Actualite slider image URLs (optional)
-  /// [status] - Merchant visibility status ('active' or 'inactive')
-  /// [hours] - Business hours map (optional)
-  /// [rappelsAutoClientValidation] - Rappels: auto-validate new clients (optional)
-  /// [rappelsAutoPassageValidation] - Rappels: auto-validate passage (optional)
-  /// [passageCooldownEnabled] - 1 h minimum between passages per client (default on)
-  /// [loyaltyProgram] - Full loyalty questionnaire payload (optional)
-  /// [clearCityField] - When true and [city] is null, removes `city` on the merchant (and syncs user doc).
-  ///
-  /// Returns Result<Merchant> on success, Result with failure on error
-  Future<Result<Merchant>> updateMerchant({
-    required String merchantId,
-    String? displayName,
-    String? description,
-    List<String>? categories,
-    String? logoUrl,
-    String? phone,
-    String? email,
-    String? address,
-    String? city,
-    FrenchCommune? commune,
-    String? websiteUrl,
-    String? bannerUrl,
-    List<String>? newsImageUrls,
-    String? status,
-    Map<String, dynamic>? hours,
-    String? welcomeGiftDescription,
-    bool? rappelsAutoClientValidation,
-    bool? rappelsAutoPassageValidation,
-    bool? passageCooldownEnabled,
-    LoyaltyProgramConfig? loyaltyProgram,
-    bool? messagingEnabled,
-    bool? notificationsAutoEnabled,
-    bool? galerieEnabled,
-    bool? loyaltyEnabledStandalone,
-    String? merchantType,
-    String? categoryId,
-    String? subcategoryTitle,
-    bool clearCityField = false,
-    List<MerchantStorefrontLink>? storefrontLinks,
-    MobilityAccessibility? mobilityAccessibility,
-  });
-
-  /// Persist the merchant's client gratification configuration.
-  Future<Result<void>> updateGratificationConfig({
-    required String merchantId,
-    required ClientGratificationConfig config,
   });
 }

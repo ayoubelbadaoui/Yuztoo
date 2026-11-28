@@ -8,8 +8,7 @@ import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant.dart';
 import 'package:flutter_yuztoo/feature/merchant/domain/entities/mobility_accessibility.dart';
 import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant_storefront_link.dart';
 import 'package:flutter_yuztoo/feature/merchant/domain/merchant_failure.dart';
-import 'package:flutter_yuztoo/feature/merchant/domain/entities/client_gratification_config.dart';
-import 'package:flutter_yuztoo/feature/merchant/domain/repositories/merchant_repository.dart';
+import 'package:flutter_yuztoo/feature/merchant/domain/repositories/merchant_updater.dart';
 import 'package:flutter_yuztoo/feature/storage/application/use_cases/upload_banner.dart';
 import 'package:flutter_yuztoo/feature/storage/application/use_cases/upload_logo.dart';
 import 'package:flutter_yuztoo/feature/storage/domain/repositories/storage_repository.dart';
@@ -34,58 +33,13 @@ class _FakeStorageRepository implements StorageRepository {
 }
 
 /// Fake merchant repo: records updateMerchant calls so we can assert logo_url was passed.
-class _FakeMerchantRepositoryForUpdate implements MerchantRepository {
+/// Update-only double: implements exactly the capability UpdateStorefront
+/// consumes (W05) — no dummy reads, creates or gratification writes.
+class _FakeMerchantRepositoryForUpdate implements MerchantUpdater {
+  int updateCalls = 0;
   String? lastLogoUrl;
   String? lastMerchantId;
   bool shouldFailUpdate = false;
-
-  @override
-  Future<Result<bool>> merchantExists(String ownerUid) async =>
-      const Right(false);
-
-  @override
-  Future<Result<Merchant>> createMerchantAndLinkUser({
-    required Merchant merchant,
-    required String userId,
-  }) async =>
-      const Left(MerchantUnexpectedFailure(message: 'not used'));
-
-  @override
-  Future<Result<List<Merchant>>> getMerchantsByOwnerUid(String ownerUid) async {
-    final one = await getMerchantByOwnerUid(ownerUid);
-    return one.fold<Result<List<Merchant>>>(
-      Left.new,
-      (m) => Right(m == null ? <Merchant>[] : <Merchant>[m]),
-    );
-  }
-
-  @override
-  Future<Result<Merchant?>> getMerchantByOwnerUid(String ownerUid) async =>
-      const Right(null);
-
-  @override
-  Future<Result<Merchant?>> getMerchantById(String merchantId) async =>
-      const Right(null);
-
-  @override
-  Future<Result<List<Merchant>>> listMerchants({
-    int limit = 20,
-    String? cityFilter,
-    List<String>? cityFilters,
-    int cityFetchCap = 500,
-  }) async =>
-      const Right([]);
-
-  @override
-  Future<Result<List<Merchant>>> getMerchantsByIds(List<String> ids) async =>
-      const Right([]);
-
-  @override
-  Future<Result<Unit>> linkExistingMerchantToUser({
-    required String merchantId,
-    required String userId,
-  }) async =>
-      const Right(unit);
 
   @override
   Future<Result<Merchant>> updateMerchant({
@@ -120,6 +74,7 @@ class _FakeMerchantRepositoryForUpdate implements MerchantRepository {
     List<MerchantStorefrontLink>? storefrontLinks,
     MobilityAccessibility? mobilityAccessibility,
   }) async {
+    updateCalls++;
     lastMerchantId = merchantId;
     lastLogoUrl = logoUrl;
     if (shouldFailUpdate) {
@@ -143,13 +98,6 @@ class _FakeMerchantRepositoryForUpdate implements MerchantRepository {
     );
     return Right(updated);
   }
-
-  @override
-  Future<Result<void>> updateGratificationConfig({
-    required String merchantId,
-    required ClientGratificationConfig config,
-  }) async =>
-      const Right<MerchantFailure, void>(null);
 }
 
 void main() {
@@ -169,6 +117,28 @@ void main() {
         uploadLogo: uploadLogoUseCase,
         uploadBanner: uploadBannerUseCase,
       );
+    });
+
+    test('W05-D1 UpdateStorefront runs against an update-only fake', () async {
+      final result = await updateStorefrontUseCase.call(
+        merchantId: 'm1',
+        displayName: 'Boulangerie',
+      );
+      expect(result.isRight, isTrue);
+      expect(merchantRepo.updateCalls, 1);
+      expect(merchantRepo.lastMerchantId, 'm1');
+    });
+
+    test('W05-D1b update failure through the narrow contract is returned',
+        () async {
+      merchantRepo.shouldFailUpdate = true;
+      final result = await updateStorefrontUseCase.call(
+        merchantId: 'm1',
+        displayName: 'Boulangerie',
+      );
+      expect(result.isLeft, isTrue);
+      expect(result.fold((f) => f.message, (_) => ''), 'Firestore error');
+      expect(merchantRepo.updateCalls, 1);
     });
 
     test('uploads logo then saves logoUrl to Firestore', () async {
