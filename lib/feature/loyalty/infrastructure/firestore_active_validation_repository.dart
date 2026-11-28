@@ -8,6 +8,7 @@ import '../../../core/infrastructure/logger_service.dart';
 import '../../merchant/domain/entities/loyalty_program_config.dart';
 import '../domain/entities/active_validation_request.dart';
 import '../domain/repositories/active_validation_repository.dart';
+import 'active_validation_firestore_mapper.dart';
 
 class FirestoreActiveValidationRepository
     implements ActiveValidationRepository {
@@ -55,7 +56,7 @@ class FirestoreActiveValidationRepository
       );
     }
     try {
-      final payload = ActiveValidationRequest.toFirestoreBleCreate(
+      final payload = ActiveValidationFirestoreMapper.bleCreatePayload(
         clientUid: clientUid,
         clientDisplayName: clientDisplayName,
         clientPhotoUrl: clientPhotoUrl,
@@ -130,7 +131,7 @@ class FirestoreActiveValidationRepository
       );
     }
     try {
-      final payload = ActiveValidationRequest.toFirestoreCreate(
+      final payload = ActiveValidationFirestoreMapper.createPayload(
         clientUid: clientUid,
         clientDisplayName: clientDisplayName,
         clientPhotoUrl: clientPhotoUrl,
@@ -162,7 +163,7 @@ class FirestoreActiveValidationRepository
     required DocumentSnapshot<Map<String, dynamic>> snap,
   }) {
     if (!snap.exists) return null;
-    return ActiveValidationRequest.fromFirestoreMap(
+    return ActiveValidationFirestoreMapper.fromMap(
       merchantId: merchantId,
       clientUid: clientUid,
       data: snap.data() ?? <String, dynamic>{},
@@ -239,7 +240,7 @@ class FirestoreActiveValidationRepository
         .map((QuerySnapshot<Map<String, dynamic>> snap) {
       return snap.docs
           .mapSkippingInvalid((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
-              ActiveValidationRequest.fromFirestoreMap(
+              ActiveValidationFirestoreMapper.fromMap(
                 merchantId: merchantId,
                 clientUid: d.id,
                 data: d.data(),

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/feature/client_list/domain/entities/merchant_client_row.dart';
 import 'package:flutter_yuztoo/feature/loyalty/domain/entities/active_validation_request.dart';
+import 'package:flutter_yuztoo/feature/loyalty/infrastructure/active_validation_firestore_mapper.dart';
 import 'package:flutter_yuztoo/feature/loyalty/domain/entities/client_merchant_loyalty_progress.dart';
 import 'package:flutter_yuztoo/feature/loyalty/domain/failures/passage_cooldown_failure.dart';
 import 'package:flutter_yuztoo/feature/loyalty/domain/loyalty_passage_program_policy.dart';
@@ -306,7 +307,7 @@ void main() {
     });
 
     test('TX: unknown Firestore status/source parse safely', () {
-      final parsed = ActiveValidationRequest.fromFirestoreMap(
+      final parsed = ActiveValidationFirestoreMapper.fromMap(
         merchantId: 'm1',
         clientUid: 'c1',
         data: <String, dynamic>{

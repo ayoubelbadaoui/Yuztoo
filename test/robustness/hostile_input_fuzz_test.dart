@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/core/config/vitrine_qr_config.dart';
 import 'package:flutter_yuztoo/core/infrastructure/tolerant_mapping.dart';
 import 'package:flutter_yuztoo/feature/client_notification/infrastructure/dto/client_notification_dto.dart';
-import 'package:flutter_yuztoo/feature/loyalty/domain/entities/active_validation_request.dart';
+import 'package:flutter_yuztoo/feature/loyalty/infrastructure/active_validation_firestore_mapper.dart';
 import 'package:flutter_yuztoo/feature/merchant/domain/entities/client_gratification_config.dart';
 import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant_storefront_link.dart';
 import 'package:flutter_yuztoo/feature/merchant/infrastructure/dto/merchant_dto.dart';
@@ -179,7 +179,7 @@ void main() {
     fuzzMap(
       'ActiveValidationRequest.fromFirestoreMap',
       'lib/feature/loyalty/domain/entities/active_validation_request.dart',
-      (m) => ActiveValidationRequest.fromFirestoreMap(
+      (m) => ActiveValidationFirestoreMapper.fromMap(
         merchantId: 'm1',
         clientUid: 'c1',
         data: m,

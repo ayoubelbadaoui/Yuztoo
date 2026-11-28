@@ -1,45 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../merchant/domain/entities/loyalty_program_config.dart';
-import '../../../merchant/infrastructure/loyalty_program_firestore_mapper.dart';
-import '../../../../core/infrastructure/firestore_field_readers.dart';
 
 enum ActiveValidationStatus { awaiting, completed, cancelled }
 
 /// How the validation session was opened.
 enum ActiveValidationSource { vitrine, ble }
-
-ActiveValidationSource _sourceFromString(String? raw) {
-  switch (raw) {
-    case 'ble':
-      return ActiveValidationSource.ble;
-    default:
-      return ActiveValidationSource.vitrine;
-  }
-}
-
-ActiveValidationStatus _statusFromString(String? raw) {
-  switch (raw) {
-    case 'completed':
-      return ActiveValidationStatus.completed;
-    case 'cancelled':
-      return ActiveValidationStatus.cancelled;
-    default:
-      return ActiveValidationStatus.awaiting;
-  }
-}
-
-String _statusToString(ActiveValidationStatus s) {
-  switch (s) {
-    case ActiveValidationStatus.awaiting:
-      return 'awaiting';
-    case ActiveValidationStatus.completed:
-      return 'completed';
-    case ActiveValidationStatus.cancelled:
-      return 'cancelled';
-  }
-}
 
 /// Synchronous merchant-validates-client session. Lives at
 /// `merchants/{merchantId}/active_validations/{clientUid}` — one doc per pair,
@@ -48,6 +14,9 @@ String _statusToString(ActiveValidationStatus s) {
 /// The merchant's app listens on the per-merchant collection and pops a smart
 /// per-program form when a new 'awaiting' doc appears. The client's app
 /// listens on its own doc to drive the live banner + celebration overlay.
+///
+/// Pure domain: the Firestore wire format lives in
+/// `infrastructure/active_validation_firestore_mapper.dart`.
 class ActiveValidationRequest extends Equatable {
   const ActiveValidationRequest({
     required this.merchantId,
@@ -68,88 +37,6 @@ class ActiveValidationRequest extends Equatable {
     this.merchantBleConnectedAt,
     this.merchantDisplayName,
   });
-
-  /// Deserializes a Firestore doc snapshot. The merchantId comes from the
-  /// parent collection path; clientUid is the doc id.
-  factory ActiveValidationRequest.fromFirestoreMap({
-    required String merchantId,
-    required String clientUid,
-    required Map<String, dynamic> data,
-  }) {
-    final snapshot = LoyaltyProgramFirestoreMapper.fromFirestoreMap(
-          data['program_snapshot'],
-        ) ??
-        LoyaltyProgramConfig.initial();
-    return ActiveValidationRequest(
-      merchantId: merchantId,
-      clientUid: clientUid,
-      clientDisplayName: (fsString(data['client_display_name'])) ?? '',
-      clientPhotoUrl: fsString(data['client_photo_url']),
-      status: _statusFromString(fsString(data['status'])),
-      programSnapshot: snapshot,
-      createdAt: (fsTimestamp(data['created_at']))?.toDate(),
-      openedAt: (fsTimestamp(data['opened_at']))?.toDate(),
-      cancelReason: fsString(data['cancel_reason']),
-      declaredSpendEuros:
-          (fsNum(data['declared_spend_euros']))?.toDouble(),
-      resultValidatedDelta:
-          (fsNum(data['result_validated_delta']))?.toInt(),
-      resultSpendDelta: (fsNum(data['result_spend_delta']))?.toDouble(),
-      completedAt: (fsTimestamp(data['completed_at']))?.toDate(),
-      source: _sourceFromString(fsString(data['source'])),
-      clientBleConnectedAt:
-          (fsTimestamp(data['client_ble_connected_at']))?.toDate(),
-      merchantBleConnectedAt:
-          (fsTimestamp(data['merchant_ble_connected_at']))?.toDate(),
-      merchantDisplayName: (fsString(data['merchant_display_name']))?.trim(),
-    );
-  }
-
-  /// Payload the client writes when creating the session. `created_at` is
-  /// stamped server-side; `client_photo_url` is omitted when null so the rule
-  /// allowlist still matches.
-  static Map<String, dynamic> toFirestoreCreate({
-    required String clientUid,
-    required String clientDisplayName,
-    String? clientPhotoUrl,
-    required LoyaltyProgramConfig programSnapshot,
-  }) {
-    final map = <String, dynamic>{
-      'client_uid': clientUid,
-      'client_display_name': clientDisplayName,
-      'status': 'awaiting',
-      'created_at': FieldValue.serverTimestamp(),
-      'program_snapshot':
-          LoyaltyProgramFirestoreMapper.toFirestoreMap(programSnapshot),
-    };
-    if (clientPhotoUrl != null && clientPhotoUrl.trim().isNotEmpty) {
-      map['client_photo_url'] = clientPhotoUrl.trim();
-    }
-    return map;
-  }
-
-  /// Client BLE handshake: vitrine fields + BLE metadata.
-  static Map<String, dynamic> toFirestoreBleCreate({
-    required String clientUid,
-    required String clientDisplayName,
-    String? clientPhotoUrl,
-    required LoyaltyProgramConfig programSnapshot,
-    required String merchantDisplayName,
-  }) {
-    final map = toFirestoreCreate(
-      clientUid: clientUid,
-      clientDisplayName: clientDisplayName,
-      clientPhotoUrl: clientPhotoUrl,
-      programSnapshot: programSnapshot,
-    );
-    map['source'] = 'ble';
-    map['client_ble_connected_at'] = FieldValue.serverTimestamp();
-    final name = merchantDisplayName.trim();
-    if (name.isNotEmpty) {
-      map['merchant_display_name'] = name;
-    }
-    return map;
-  }
 
   final String merchantId;
   final String clientUid;
@@ -204,6 +91,4 @@ class ActiveValidationRequest extends Equatable {
         merchantDisplayName,
       ];
 
-  static String statusToFirestoreString(ActiveValidationStatus s) =>
-      _statusToString(s);
 }
