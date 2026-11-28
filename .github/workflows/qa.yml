@@ -23,6 +23,13 @@ jobs:
       - name: Pub get (locked)
         run: flutter pub get --enforce-lockfile
 
+      # Freezed output is committed; regenerating must not change it
+      # (build.yaml lists the generated model files).
+      - name: Generated code is up to date
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code -- '*.freezed.dart' '*.g.dart'
+
       # Covers lib/, test/, integration_test/ and test_driver/.
       - name: Analyze
         run: flutter analyze --no-fatal-infos

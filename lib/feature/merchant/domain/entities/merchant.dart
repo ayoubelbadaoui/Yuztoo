@@ -1,4 +1,4 @@
-import 'package:equatable/equatable.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/domain/entities/french_commune.dart';
 import '../../../../core/utils/city_input.dart';
@@ -9,174 +9,150 @@ import '../notification_quota_policy.dart';
 import 'merchant_subscription_plan.dart';
 import 'mobility_accessibility.dart';
 
+part 'merchant.freezed.dart';
+
 /// Domain representation of a merchant business entity.
 ///
 /// This entity is separate from user identity and represents a business
 /// that can be owned by a user.
-class Merchant extends Equatable {
-  const Merchant({
-    required this.id,
-    required this.ownerUid,
-    required this.name,
-    required this.email,
-    required this.phone,
-    required this.city,
-    this.commune,
-    this.address,
-    this.categories,
-    this.description,
-    this.hours,
-    this.status = 'inactive',
-    this.createdAt,
-    this.updatedAt,
-    this.displayName,
-    this.logoUrl,
-    this.websiteUrl,
-    this.organizationId,
-    this.storeLabel,
-    this.bannerUrl,
-    this.newsImageUrls,
-    this.loyaltyEnabled = false,
-    this.loyaltyProgram,
-    this.messagingEnabled = true,
-    this.notificationsAutoEnabled = true,
-    this.galerieEnabled = true,
-    this.rappelsAutoClientValidation,
-    this.rappelsAutoPassageValidation,
-    this.passageCooldownEnabled,
-    this.rappelsMonthlyConnectedClients = 0,
-    this.rappelsMonthlyValidatedPassages = 0,
-    this.weeklyNotifSentCount = 0,
-    this.weeklyNotifResetAt,
-    this.merchantType = 'b2c',
-    this.welcomeGiftDescription,
-    this.categoryId,
-    this.subcategoryTitle,
-    this.gratificationConfig,
-    this.publicFollowersCount = 0,
-    this.storefrontLinks = const [],
-    this.subscriptionPlan = MerchantSubscriptionPlan.gratuit,
-    this.mobilityAccessibility = MobilityAccessibility.defaultValue,
-  });
+///
+/// Generated with Freezed (`merchant.freezed.dart`, listed in `build.yaml`).
+/// Value equality over every field (same as the former Equatable `props`).
+/// `makeCollectionsUnmodifiable: false` keeps lists/maps stored as given,
+/// exactly as before. `copyWith(field: null)` now clears a nullable field.
+@Freezed(makeCollectionsUnmodifiable: false)
+class Merchant with _$Merchant {
+  const Merchant._();
 
-  /// Unique identifier for the merchant document
-  final String id;
+  const factory Merchant({
+    /// Unique identifier for the merchant document
+    required String id,
 
-  /// User ID of the merchant owner
-  final String ownerUid;
+    /// User ID of the merchant owner
+    required String ownerUid,
 
-  /// Business name
-  final String name;
+    /// Business name
+    required String name,
 
-  /// Business email address
-  final String email;
+    /// Business email address
+    required String email,
 
-  /// Business phone number
-  final String phone;
+    /// Business phone number
+    required String phone,
 
-  /// City where the business is located
-  final String city;
+    /// City where the business is located
+    required String city,
 
-  /// Optional official commune metadata. [city] remains for legacy readers.
-  final FrenchCommune? commune;
+    /// Optional official commune metadata. [city] remains for legacy readers.
+    FrenchCommune? commune,
 
-  /// Business address (optional)
-  final String? address;
+    /// Business address (optional)
+    String? address,
 
-  /// List of business categories (optional)
-  final List<String>? categories;
+    /// List of business categories (optional)
+    List<String>? categories,
 
-  /// Business description (optional)
-  final String? description;
+    /// Business description (optional)
+    String? description,
 
-  /// Business hours (optional, typically a map or structured data)
-  final Map<String, dynamic>? hours;
+    /// Business hours (optional, typically a map or structured data)
+    Map<String, dynamic>? hours,
 
-  /// Display name for storefront (optional, defaults to name if not set)
-  final String? displayName;
+    /// Merchant visibility: `active` = en ligne, `inactive` = hors ligne (défaut)
+    @Default('inactive') String status,
 
-  /// Logo URL from Firebase Storage (optional)
-  final String? logoUrl;
+    /// Timestamp when the merchant was created
+    DateTime? createdAt,
 
-  /// Website URL (optional)
-  final String? websiteUrl;
+    /// Timestamp when the merchant was last updated
+    DateTime? updatedAt,
 
-  /// Enseigne this store belongs to (`organizations/{id}`); null for an
-  /// independent shop.
-  final String? organizationId;
+    /// Display name for storefront (optional, defaults to name if not set)
+    String? displayName,
 
-  /// Short name distinguishing stores of one enseigne (e.g. "Belfort Centre").
-  final String? storeLabel;
+    /// Logo URL from Firebase Storage (optional)
+    String? logoUrl,
 
-  /// Banner image URL from Firebase Storage (optional)
-  final String? bannerUrl;
+    /// Website URL (optional)
+    String? websiteUrl,
 
-  /// Actualite image URLs for storefront slider (optional)
-  final List<String>? newsImageUrls;
+    /// Enseigne this store belongs to (`organizations/{id}`); null for an
+    /// independent shop.
+    String? organizationId,
 
-  /// Loyalty program toggle (required by merchant data model).
-  final bool loyaltyEnabled;
+    /// Short name distinguishing stores of one enseigne (e.g. "Belfort Centre").
+    String? storeLabel,
 
-  /// Detailed loyalty settings when present on the merchant document.
-  final LoyaltyProgramConfig? loyaltyProgram;
+    /// Banner image URL from Firebase Storage (optional)
+    String? bannerUrl,
 
-  /// Service toggle: messaging / conciergerie (default true).
-  final bool messagingEnabled;
+    /// Actualite image URLs for storefront slider (optional)
+    List<String>? newsImageUrls,
 
-  /// Service toggle: automatic notifications (default true).
-  final bool notificationsAutoEnabled;
+    /// Loyalty program toggle (required by merchant data model).
+    @Default(false) bool loyaltyEnabled,
 
-  /// Service toggle: photo gallery visible on storefront (default true).
-  final bool galerieEnabled;
+    /// Detailed loyalty settings when present on the merchant document.
+    LoyaltyProgramConfig? loyaltyProgram,
 
-  /// Rappels: auto-validate new clients (default true)
-  final bool? rappelsAutoClientValidation;
+    /// Service toggle: messaging / conciergerie (default true).
+    @Default(true) bool messagingEnabled,
 
-  /// Rappels: auto-validate passage (default true)
-  final bool? rappelsAutoPassageValidation;
+    /// Service toggle: automatic notifications (default true).
+    @Default(true) bool notificationsAutoEnabled,
 
-  /// When true (default), the same client cannot earn two passages within 1 h.
-  final bool? passageCooldownEnabled;
+    /// Service toggle: photo gallery visible on storefront (default true).
+    @Default(true) bool galerieEnabled,
 
-  /// Rappels: clients connectés ce mois (agrégat Firestore, défaut 0)
-  final int rappelsMonthlyConnectedClients;
+    /// Rappels: auto-validate new clients (default true)
+    bool? rappelsAutoClientValidation,
 
-  /// Rappels: passages validés ce mois (agrégat Firestore, défaut 0)
-  final int rappelsMonthlyValidatedPassages;
+    /// Rappels: auto-validate passage (default true)
+    bool? rappelsAutoPassageValidation,
 
-  /// Number of manual notifications sent this week.
-  final int weeklyNotifSentCount;
+    /// When true (default), the same client cannot earn two passages within 1 h.
+    bool? passageCooldownEnabled,
 
-  /// When the weekly counter was last reset. Null = never sent.
-  final DateTime? weeklyNotifResetAt;
+    /// Rappels: clients connectés ce mois (agrégat Firestore, défaut 0)
+    @Default(0) int rappelsMonthlyConnectedClients,
 
-  /// Merchant type: 'b2c' (default, sells to consumers) or 'b2b' (service providers).
-  final String merchantType;
+    /// Rappels: passages validés ce mois (agrégat Firestore, défaut 0)
+    @Default(0) int rappelsMonthlyValidatedPassages,
 
-  /// Optional description of a welcome gift for new followers.
-  final String? welcomeGiftDescription;
+    /// Number of manual notifications sent this week.
+    @Default(0) int weeklyNotifSentCount,
 
-  /// Onboarding category ID (e.g. 'food', 'beauty'). Saved at creation.
-  final String? categoryId;
+    /// When the weekly counter was last reset. Null = never sent.
+    DateTime? weeklyNotifResetAt,
 
-  /// Onboarding subcategory / precise type (e.g. 'Boulangerie & Pâtisserie').
-  final String? subcategoryTitle;
+    /// Merchant type: 'b2c' (default, sells to consumers) or 'b2b' (service providers).
+    @Default('b2c') String merchantType,
 
-  /// Merchant-configured client tier thresholds and visibility settings.
-  /// Falls back to [ClientGratificationConfig.defaults] when null.
-  final ClientGratificationConfig? gratificationConfig;
+    /// Optional description of a welcome gift for new followers.
+    String? welcomeGiftDescription,
 
-  /// Server-maintained: Firestore `public_followers_count` (vitrine "Suivi").
-  final int publicFollowersCount;
+    /// Onboarding category ID (e.g. 'food', 'beauty'). Saved at creation.
+    String? categoryId,
 
-  /// Custom vitrine links (reservation, menu, social, etc.).
-  final List<MerchantStorefrontLink> storefrontLinks;
+    /// Onboarding subcategory / precise type (e.g. 'Boulangerie & Pâtisserie').
+    String? subcategoryTitle,
 
-  /// Billing tier (`subscription_plan` in Firestore). Drives Découvrir visibility.
-  final MerchantSubscriptionPlan subscriptionPlan;
+    /// Merchant-configured client tier thresholds and visibility settings.
+    /// Falls back to [ClientGratificationConfig.defaults] when null.
+    ClientGratificationConfig? gratificationConfig,
 
-  /// Declared PMR / wheelchair accessibility of the premises.
-  final MobilityAccessibility mobilityAccessibility;
+    /// Server-maintained: Firestore `public_followers_count` (vitrine "Suivi").
+    @Default(0) int publicFollowersCount,
+
+    /// Custom vitrine links (reservation, menu, social, etc.).
+    @Default(<MerchantStorefrontLink>[]) List<MerchantStorefrontLink> storefrontLinks,
+
+    /// Billing tier (`subscription_plan` in Firestore). Drives Découvrir visibility.
+    @Default(MerchantSubscriptionPlan.gratuit) MerchantSubscriptionPlan subscriptionPlan,
+
+    /// Declared PMR / wheelchair accessibility of the premises.
+    @Default(MobilityAccessibility.defaultValue) MobilityAccessibility mobilityAccessibility,
+  }) = _Merchant;
 
   /// Returns the effective gratification config (never null).
   ClientGratificationConfig get effectiveGratificationConfig =>
@@ -217,15 +193,6 @@ class Merchant extends Equatable {
         resetAt: weeklyNotifResetAt,
       );
 
-  /// Merchant visibility: `active` = en ligne, `inactive` = hors ligne (défaut)
-  final String status;
-
-  /// Timestamp when the merchant was created
-  final DateTime? createdAt;
-
-  /// Timestamp when the merchant was last updated
-  final DateTime? updatedAt;
-
   /// Firestore has a persisted `loyalty_program` map (E-Fidélité wizard save).
   bool get hasSavedLoyaltyProgram => loyaltyProgram != null;
 
@@ -241,150 +208,7 @@ class Merchant extends Equatable {
     return config.clientSummaryText;
   }
 
-  @override
-  List<Object?> get props => <Object?>[
-        id,
-        ownerUid,
-        name,
-        email,
-        phone,
-        city,
-        commune,
-        address,
-        categories,
-        description,
-        hours,
-        status,
-        createdAt,
-        updatedAt,
-        displayName,
-        logoUrl,
-        websiteUrl,
-        organizationId,
-        storeLabel,
-        bannerUrl,
-        newsImageUrls,
-        loyaltyEnabled,
-        loyaltyProgram,
-        messagingEnabled,
-        notificationsAutoEnabled,
-        galerieEnabled,
-        rappelsAutoClientValidation,
-        rappelsAutoPassageValidation,
-        passageCooldownEnabled,
-        rappelsMonthlyConnectedClients,
-        rappelsMonthlyValidatedPassages,
-        weeklyNotifSentCount,
-        weeklyNotifResetAt,
-        merchantType,
-        welcomeGiftDescription,
-        categoryId,
-        subcategoryTitle,
-        gratificationConfig,
-        publicFollowersCount,
-        storefrontLinks,
-        subscriptionPlan,
-        mobilityAccessibility,
-      ];
-
   /// Creates a copy of the merchant with updated fields
-  Merchant copyWith({
-    String? id,
-    String? ownerUid,
-    String? name,
-    String? email,
-    String? phone,
-    String? city,
-    FrenchCommune? commune,
-    String? address,
-    List<String>? categories,
-    String? description,
-    Map<String, dynamic>? hours,
-    String? status,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    String? displayName,
-    String? logoUrl,
-    String? websiteUrl,
-    String? organizationId,
-    String? storeLabel,
-    String? bannerUrl,
-    List<String>? newsImageUrls,
-    bool? loyaltyEnabled,
-    LoyaltyProgramConfig? loyaltyProgram,
-    bool? messagingEnabled,
-    bool? notificationsAutoEnabled,
-    bool? galerieEnabled,
-    bool? rappelsAutoClientValidation,
-    bool? rappelsAutoPassageValidation,
-    bool? passageCooldownEnabled,
-    int? rappelsMonthlyConnectedClients,
-    int? rappelsMonthlyValidatedPassages,
-    int? weeklyNotifSentCount,
-    DateTime? weeklyNotifResetAt,
-    String? merchantType,
-    String? welcomeGiftDescription,
-    String? categoryId,
-    String? subcategoryTitle,
-    ClientGratificationConfig? gratificationConfig,
-    int? publicFollowersCount,
-    List<MerchantStorefrontLink>? storefrontLinks,
-    MerchantSubscriptionPlan? subscriptionPlan,
-    MobilityAccessibility? mobilityAccessibility,
-  }) {
-    return Merchant(
-      id: id ?? this.id,
-      ownerUid: ownerUid ?? this.ownerUid,
-      name: name ?? this.name,
-      email: email ?? this.email,
-      phone: phone ?? this.phone,
-      city: city ?? this.city,
-      commune: commune ?? this.commune,
-      address: address ?? this.address,
-      categories: categories ?? this.categories,
-      description: description ?? this.description,
-      hours: hours ?? this.hours,
-      status: status ?? this.status,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      displayName: displayName ?? this.displayName,
-      logoUrl: logoUrl ?? this.logoUrl,
-      websiteUrl: websiteUrl ?? this.websiteUrl,
-      organizationId: organizationId ?? this.organizationId,
-      storeLabel: storeLabel ?? this.storeLabel,
-      bannerUrl: bannerUrl ?? this.bannerUrl,
-      newsImageUrls: newsImageUrls ?? this.newsImageUrls,
-      loyaltyEnabled: loyaltyEnabled ?? this.loyaltyEnabled,
-      loyaltyProgram: loyaltyProgram ?? this.loyaltyProgram,
-      messagingEnabled: messagingEnabled ?? this.messagingEnabled,
-      notificationsAutoEnabled:
-          notificationsAutoEnabled ?? this.notificationsAutoEnabled,
-      galerieEnabled: galerieEnabled ?? this.galerieEnabled,
-      rappelsAutoClientValidation:
-          rappelsAutoClientValidation ?? this.rappelsAutoClientValidation,
-      rappelsAutoPassageValidation:
-          rappelsAutoPassageValidation ?? this.rappelsAutoPassageValidation,
-      passageCooldownEnabled:
-          passageCooldownEnabled ?? this.passageCooldownEnabled,
-      rappelsMonthlyConnectedClients:
-          rappelsMonthlyConnectedClients ?? this.rappelsMonthlyConnectedClients,
-      rappelsMonthlyValidatedPassages: rappelsMonthlyValidatedPassages ??
-          this.rappelsMonthlyValidatedPassages,
-      weeklyNotifSentCount: weeklyNotifSentCount ?? this.weeklyNotifSentCount,
-      weeklyNotifResetAt: weeklyNotifResetAt ?? this.weeklyNotifResetAt,
-      merchantType: merchantType ?? this.merchantType,
-      welcomeGiftDescription:
-          welcomeGiftDescription ?? this.welcomeGiftDescription,
-      categoryId: categoryId ?? this.categoryId,
-      subcategoryTitle: subcategoryTitle ?? this.subcategoryTitle,
-      gratificationConfig: gratificationConfig ?? this.gratificationConfig,
-      publicFollowersCount: publicFollowersCount ?? this.publicFollowersCount,
-      storefrontLinks: storefrontLinks ?? this.storefrontLinks,
-      subscriptionPlan: subscriptionPlan ?? this.subscriptionPlan,
-      mobilityAccessibility:
-          mobilityAccessibility ?? this.mobilityAccessibility,
-    );
-  }
 
   /// Validates that required fields are not empty.
   ///

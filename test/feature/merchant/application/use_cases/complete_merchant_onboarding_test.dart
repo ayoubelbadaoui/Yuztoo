@@ -139,21 +139,23 @@ class _FakeMerchantRepository implements MerchantRepository {
         MerchantUnexpectedFailure(message: 'Merchant not found'),
       );
     }
+    // Partial update: a null argument means "keep" (as the real
+    // repository does), so keep it explicitly — Freezed's copyWith clears.
     _createdMerchant = current.copyWith(
-      displayName: displayName,
-      description: description,
-      categories: categories,
-      logoUrl: logoUrl,
-      phone: phone,
-      address: address,
-      websiteUrl: websiteUrl,
-      bannerUrl: bannerUrl,
-      newsImageUrls: newsImageUrls,
-      status: status,
-      hours: hours,
-      rappelsAutoClientValidation: rappelsAutoClientValidation,
-      rappelsAutoPassageValidation: rappelsAutoPassageValidation,
-      loyaltyProgram: loyaltyProgram,
+      displayName: displayName ?? current.displayName,
+      description: description ?? current.description,
+      categories: categories ?? current.categories,
+      logoUrl: logoUrl ?? current.logoUrl,
+      phone: phone ?? current.phone,
+      address: address ?? current.address,
+      websiteUrl: websiteUrl ?? current.websiteUrl,
+      bannerUrl: bannerUrl ?? current.bannerUrl,
+      newsImageUrls: newsImageUrls ?? current.newsImageUrls,
+      status: status ?? current.status,
+      hours: hours ?? current.hours,
+      rappelsAutoClientValidation: rappelsAutoClientValidation ?? current.rappelsAutoClientValidation,
+      rappelsAutoPassageValidation: rappelsAutoPassageValidation ?? current.rappelsAutoPassageValidation,
+      loyaltyProgram: loyaltyProgram ?? current.loyaltyProgram,
       loyaltyEnabled: loyaltyProgram?.programEnabled ?? current.loyaltyEnabled,
     );
     return Right<MerchantFailure, Merchant>(_createdMerchant!);

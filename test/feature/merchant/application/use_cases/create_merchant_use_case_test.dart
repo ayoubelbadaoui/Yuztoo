@@ -145,21 +145,23 @@ class _FakeMerchantRepository implements MerchantRepository {
         MerchantUnexpectedFailure(message: 'Merchant not found'),
       );
     }
+    // Partial update: a null argument means "keep" (as the real
+    // repository does), so keep it explicitly — Freezed's copyWith clears.
     _createdMerchant = _createdMerchant!.copyWith(
-      displayName: displayName,
-      description: description,
-      categories: categories,
-      logoUrl: logoUrl,
-      phone: phone,
-      address: address,
-      websiteUrl: websiteUrl,
-      bannerUrl: bannerUrl,
-      newsImageUrls: newsImageUrls,
-      status: status,
-      hours: hours,
-      rappelsAutoClientValidation: rappelsAutoClientValidation,
-      rappelsAutoPassageValidation: rappelsAutoPassageValidation,
-      loyaltyProgram: loyaltyProgram,
+      displayName: displayName ?? _createdMerchant!.displayName,
+      description: description ?? _createdMerchant!.description,
+      categories: categories ?? _createdMerchant!.categories,
+      logoUrl: logoUrl ?? _createdMerchant!.logoUrl,
+      phone: phone ?? _createdMerchant!.phone,
+      address: address ?? _createdMerchant!.address,
+      websiteUrl: websiteUrl ?? _createdMerchant!.websiteUrl,
+      bannerUrl: bannerUrl ?? _createdMerchant!.bannerUrl,
+      newsImageUrls: newsImageUrls ?? _createdMerchant!.newsImageUrls,
+      status: status ?? _createdMerchant!.status,
+      hours: hours ?? _createdMerchant!.hours,
+      rappelsAutoClientValidation: rappelsAutoClientValidation ?? _createdMerchant!.rappelsAutoClientValidation,
+      rappelsAutoPassageValidation: rappelsAutoPassageValidation ?? _createdMerchant!.rappelsAutoPassageValidation,
+      loyaltyProgram: loyaltyProgram ?? _createdMerchant!.loyaltyProgram,
       loyaltyEnabled:
           loyaltyProgram?.programEnabled ?? _createdMerchant!.loyaltyEnabled,
     );
