@@ -16,7 +16,6 @@ import {
   transitionLabel,
 } from '@/features/billing/domain/subscription'
 import { useSubscriptionForm } from '@/features/billing/hooks/useSubscriptionForm'
-import { leadOwners } from '@/features/leads/domain/lead'
 import { formatEuro } from '@/lib/money'
 
 type Props = {
@@ -183,18 +182,12 @@ export function SubscriptionEditPanel({
             </Field>
 
             <Field label="Responsable" htmlFor="sub-owner">
-              <select
+              <input
                 id="sub-owner"
                 value={values.owner}
                 onChange={(event) => setField('owner', event.target.value)}
                 className={controlClass}
-              >
-                {leadOwners.map((owner) => (
-                  <option key={owner} value={owner}>
-                    {owner}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
 
             <div className="flex flex-col gap-2 border-t border-border pt-4">

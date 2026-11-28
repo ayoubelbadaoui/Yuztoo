@@ -1,30 +1,21 @@
-import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Megaphone,
+  Plug,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 import { PostComposer } from '@/features/marketing/components/PostComposer'
 import { PostDetailPanel } from '@/features/marketing/components/PostDetailPanel'
-import { PostsTable } from '@/features/marketing/components/PostsTable'
+import { PostsFeed } from '@/features/marketing/components/PostsFeed'
+import { PublicationsToolbar } from '@/features/marketing/components/PublicationsToolbar'
 import type { Post } from '@/features/marketing/domain/post'
-import { formatCount, postStatusLabels } from '@/features/marketing/domain/post'
 import {
   useChannels,
   useMarketing,
 } from '@/features/marketing/hooks/useMarketing'
-import type { PostFilter } from '@/features/marketing/services/marketingService'
-
-const filters: PostFilter[] = [
-  'all',
-  'draft',
-  'scheduled',
-  'published',
-  'partial',
-  'failed',
-]
-
-const filterLabels: Record<PostFilter, string> = {
-  all: 'Toutes',
-  ...postStatusLabels,
-}
 
 export function PublicationsPage() {
   const { filter, setFilter, posts, counts, summary, error, isLoading, reload } =
@@ -32,6 +23,7 @@ export function PublicationsPage() {
   const { channels } = useChannels()
   const [selected, setSelected] = useState<Post | null>(null)
   const [isComposing, setIsComposing] = useState(false)
+  const [search, setSearch] = useState('')
 
   const refresh = async () => {
     setSelected(null)
@@ -39,88 +31,104 @@ export function PublicationsPage() {
     await reload()
   }
 
-  const kpis = summary
-    ? [
-        { label: 'Portée 30 jours', value: formatCount(summary.reach30d) },
-        {
-          label: 'Taux d’engagement',
-          value: `${summary.engagementRate.toFixed(1).replace('.', ',')} %`,
-        },
-        { label: 'Programmées', value: String(summary.scheduledCount) },
-        {
-          label: 'Comptes connectés',
-          value: String(summary.connectedCount),
-          warning:
-            summary.expiringCount > 0
-              ? `${summary.expiringCount} jeton${summary.expiringCount > 1 ? 's' : ''} à renouveler`
-              : null,
-        },
+  const query = search.trim().toLowerCase()
+  const visible = useMemo(() => {
+    if (!query) return posts
+    return posts.filter((post) => {
+      const haystack = [
+        post.caption,
+        post.author,
+        post.mediaLabel ?? '',
+        post.format,
       ]
-    : []
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(query)
+    })
+  }, [posts, query])
+
+  const failedTotal = (counts?.failed ?? 0) + (counts?.partial ?? 0)
+  const kpis =
+    summary && counts
+      ? [
+          {
+            label: 'Publications',
+            value: String(counts.all),
+            hint: 'Dans cet espace',
+            icon: Megaphone,
+          },
+          {
+            label: 'Programmées',
+            value: String(counts.scheduled),
+            hint: 'En file d’attente',
+            icon: Clock3,
+          },
+          {
+            label: 'Publiées',
+            value: String(counts.published),
+            hint: 'Sur Meta',
+            icon: CheckCircle2,
+          },
+          {
+            label: 'Comptes',
+            value: String(summary.connectedCount),
+            hint:
+              summary.expiringCount > 0
+                ? `${summary.expiringCount} jeton${summary.expiringCount > 1 ? 's' : ''} à renouveler`
+                : failedTotal > 0
+                  ? `${failedTotal} à retravailler`
+                  : 'Facebook & Instagram',
+            icon: summary.expiringCount > 0 ? AlertTriangle : Plug,
+          },
+        ]
+      : []
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
-            Publications
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Publier sur Facebook et Instagram, pour Yuztoo et pour les
-            commerçants partenaires.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsComposing(true)}
-          className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-        >
-          <Plus className="size-4" />
-          Nouvelle publication
-        </button>
+    <div className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          Publications
+        </h1>
+        <p className="text-[13px] text-muted-foreground">
+          Facebook & Instagram — brouillons, programmation et suivi réel.
+        </p>
       </header>
 
-      {summary && (
+      {kpis.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {kpis.map((kpi) => (
-            <div
-              key={kpi.label}
-              className="rounded-xl border border-border bg-card p-4"
-            >
-              <p className="text-[12px] text-muted-foreground">{kpi.label}</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-card-foreground">
-                {kpi.value}
-              </p>
-              {'warning' in kpi && kpi.warning && (
-                <p className="mt-0.5 text-[11px] text-warning">{kpi.warning}</p>
-              )}
-            </div>
-          ))}
+          {kpis.map((kpi) => {
+            const Icon = kpi.icon
+            return (
+              <div
+                key={kpi.label}
+                className="rounded-xl border border-border bg-card p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {kpi.label}
+                  </span>
+                  <Icon className="size-4 text-primary" strokeWidth={1.5} />
+                </div>
+                <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight text-card-foreground">
+                  {kpi.value}
+                </p>
+                <p className="mt-1 text-[12px] text-muted-foreground">
+                  {kpi.hint}
+                </p>
+              </div>
+            )
+          })}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 rounded-lg border border-border p-0.5">
-        {filters.map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setFilter(option)}
-            className={`flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[13px] transition-colors ${
-              filter === option
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {filterLabels[option]}
-            {counts && (
-              <span className="text-[11px] tabular-nums opacity-70">
-                {counts[option]}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      <PublicationsToolbar
+        filter={filter}
+        onFilterChange={setFilter}
+        counts={counts}
+        search={search}
+        onSearchChange={setSearch}
+        onCreate={() => setIsComposing(true)}
+      />
 
       {error && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-[13px] text-destructive">
@@ -129,18 +137,22 @@ export function PublicationsPage() {
       )}
 
       {isLoading && !error && (
-        <div className="flex flex-col gap-2">
-          {[0, 1, 2, 3].map((index) => (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((index) => (
             <div
               key={index}
-              className="h-14 animate-pulse rounded-lg bg-muted"
+              className="h-64 animate-pulse rounded-xl bg-muted"
             />
           ))}
         </div>
       )}
 
       {!isLoading && !error && (
-        <PostsTable posts={posts} onSelect={setSelected} />
+        <PostsFeed
+          posts={visible}
+          channels={channels}
+          onSelect={setSelected}
+        />
       )}
 
       {selected && (

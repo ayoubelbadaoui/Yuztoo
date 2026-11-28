@@ -8,11 +8,12 @@ You are working on the **commercial / sales CRM**, not the Flutter Firebase prod
 
 Before coding, read:
 
-1. [`docs/sales-crm/CRM-HOLLY-BOOK.md`](docs/sales-crm/CRM-HOLLY-BOOK.md)
-2. [`docs/sales-crm/supabase/README.md`](docs/sales-crm/supabase/README.md) — **Supabase bible** (tick [`SUPABASE-HOLLY-BOOK.md`](docs/sales-crm/supabase/SUPABASE-HOLLY-BOOK.md) before any Supabase work)
-3. [`docs/sales-crm/DDD_COMPLIANCE_PROMPT.md`](docs/sales-crm/DDD_COMPLIANCE_PROMPT.md)
-4. [`docs/sales-crm/SECURITY_GUIDELINES.md`](docs/sales-crm/SECURITY_GUIDELINES.md)
-5. [`docs/sales-crm/PROJECT_STRUCTURE.md`](docs/sales-crm/PROJECT_STRUCTURE.md)
+1. [`docs/sales-crm/FEATURE-DELIVERY-BIBLE.md`](docs/sales-crm/FEATURE-DELIVERY-BIBLE.md) — **mandatory feature gate** (domain → DB → RLS → service → UI → perf → DoD)
+2. [`docs/sales-crm/CRM-HOLLY-BOOK.md`](docs/sales-crm/CRM-HOLLY-BOOK.md)
+3. [`docs/sales-crm/supabase/README.md`](docs/sales-crm/supabase/README.md) — **Supabase bible** (tick [`SUPABASE-HOLLY-BOOK.md`](docs/sales-crm/supabase/SUPABASE-HOLLY-BOOK.md) before any Supabase work)
+4. [`docs/sales-crm/DDD_COMPLIANCE_PROMPT.md`](docs/sales-crm/DDD_COMPLIANCE_PROMPT.md)
+5. [`docs/sales-crm/SECURITY_GUIDELINES.md`](docs/sales-crm/SECURITY_GUIDELINES.md)
+6. [`docs/sales-crm/PROJECT_STRUCTURE.md`](docs/sales-crm/PROJECT_STRUCTURE.md)
 
 Full index: [`docs/sales-crm/README.md`](docs/sales-crm/README.md)
 

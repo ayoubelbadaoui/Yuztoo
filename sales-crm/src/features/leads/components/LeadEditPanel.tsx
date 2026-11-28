@@ -1,16 +1,22 @@
-import { AtSign, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect } from 'react'
 
 import { Field, controlClass } from '@/components/ui/Field'
-import type { Lead, LeadStage, LeadType } from '@/features/leads/domain/lead'
+import type {
+  Lead,
+  LeadSource,
+  LeadStage,
+  LeadType,
+} from '@/features/leads/domain/lead'
 import {
-  instagramUrl,
-  leadOwners,
+  leadSourceLabels,
+  leadSourceOrder,
   leadStageLabels,
   leadStageOrder,
   leadTypeLabels,
   priorityLabels,
 } from '@/features/leads/domain/lead'
+import type { LeadFormValues } from '@/features/leads/hooks/useLeadForm'
 import { useLeadForm } from '@/features/leads/hooks/useLeadForm'
 
 const allStages: LeadStage[] = [...leadStageOrder, 'lost']
@@ -56,7 +62,7 @@ export function LeadEditPanel({ lead, onClose, onSaved }: Props) {
               Modifier le lead
             </h2>
             <p className="truncate text-[12px] text-muted-foreground">
-              {lead.id}
+              {leadSourceLabels[lead.source]} · {lead.id.slice(0, 8)}…
             </p>
           </div>
           <button
@@ -77,61 +83,7 @@ export function LeadEditPanel({ lead, onClose, onSaved }: Props) {
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="scrollbar-none flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
-            {(lead.instagram ||
-              lead.email ||
-              lead.phone ||
-              lead.trade ||
-              lead.priority) && (
-              <div className="rounded-lg border border-border bg-muted/40 p-3 text-[12px] text-muted-foreground">
-                {lead.trade && (
-                  <p>
-                    Métier ·{' '}
-                    <span className="text-foreground">{lead.trade}</span>
-                  </p>
-                )}
-                {lead.priority && (
-                  <p className="mt-1">
-                    {priorityLabels[lead.priority]}
-                    {lead.yuztooStorefront
-                      ? ` · Vitrine${lead.storefrontStatus === 'online' ? ' en ligne' : lead.storefrontStatus === 'offline' ? ' hors ligne' : ''}`
-                      : ''}
-                  </p>
-                )}
-                {lead.email && (
-                  <p className="mt-1 truncate">
-                    <a
-                      href={`mailto:${lead.email}`}
-                      className="text-foreground underline-offset-2 hover:underline"
-                    >
-                      {lead.email}
-                    </a>
-                  </p>
-                )}
-                {lead.phone && (
-                  <p className="mt-1">
-                    <a
-                      href={`tel:${lead.phone}`}
-                      className="text-foreground underline-offset-2 hover:underline"
-                    >
-                      {lead.phone}
-                    </a>
-                  </p>
-                )}
-                {lead.instagram && (
-                  <a
-                    href={instagramUrl(lead.instagram)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 text-foreground underline-offset-2 hover:underline"
-                  >
-                    <AtSign className="size-3.5" strokeWidth={1.5} />
-                    @{lead.instagram}
-                  </a>
-                )}
-              </div>
-            )}
-
-            <Field label="Nom" htmlFor="lead-name">
+            <Field label="Nom *" htmlFor="lead-name">
               <input
                 id="lead-name"
                 value={values.name}
@@ -153,6 +105,23 @@ export function LeadEditPanel({ lead, onClose, onSaved }: Props) {
                 {(Object.keys(leadTypeLabels) as LeadType[]).map((type) => (
                   <option key={type} value={type}>
                     {leadTypeLabels[type]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Source" htmlFor="lead-source">
+              <select
+                id="lead-source"
+                value={values.source}
+                onChange={(event) =>
+                  setField('source', event.target.value as LeadSource)
+                }
+                className={controlClass}
+              >
+                {leadSourceOrder.map((source) => (
+                  <option key={source} value={source}>
+                    {leadSourceLabels[source]}
                   </option>
                 ))}
               </select>
@@ -180,6 +149,65 @@ export function LeadEditPanel({ lead, onClose, onSaved }: Props) {
               />
             </Field>
 
+            <Field label="E-mail" htmlFor="lead-email">
+              <input
+                id="lead-email"
+                type="email"
+                value={values.email}
+                onChange={(event) => setField('email', event.target.value)}
+                className={controlClass}
+              />
+            </Field>
+
+            <Field label="Téléphone" htmlFor="lead-phone">
+              <input
+                id="lead-phone"
+                type="tel"
+                value={values.phone}
+                onChange={(event) => setField('phone', event.target.value)}
+                className={controlClass}
+              />
+            </Field>
+
+            <Field label="Instagram" htmlFor="lead-instagram" hint="Sans @.">
+              <input
+                id="lead-instagram"
+                value={values.instagram}
+                onChange={(event) => setField('instagram', event.target.value)}
+                className={controlClass}
+              />
+            </Field>
+
+            <Field label="Métier" htmlFor="lead-trade">
+              <input
+                id="lead-trade"
+                value={values.trade}
+                onChange={(event) => setField('trade', event.target.value)}
+                className={controlClass}
+              />
+            </Field>
+
+            <Field label="Priorité" htmlFor="lead-priority">
+              <select
+                id="lead-priority"
+                value={values.priority}
+                onChange={(event) =>
+                  setField(
+                    'priority',
+                    event.target.value as LeadFormValues['priority'],
+                  )
+                }
+                className={controlClass}
+              >
+                <option value="">Aucune</option>
+                {([1, 2, 3, 4] as const).map((level) => (
+                  <option key={level} value={String(level)}>
+                    {priorityLabels[level]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
             <Field label="Étape" htmlFor="lead-stage">
               <select
                 id="lead-stage"
@@ -200,7 +228,7 @@ export function LeadEditPanel({ lead, onClose, onSaved }: Props) {
             <Field label="Montant (€)" htmlFor="lead-amount">
               <input
                 id="lead-amount"
-                inputMode="numeric"
+                inputMode="decimal"
                 value={values.amount}
                 onChange={(event) => setField('amount', event.target.value)}
                 placeholder="0"
@@ -209,18 +237,12 @@ export function LeadEditPanel({ lead, onClose, onSaved }: Props) {
             </Field>
 
             <Field label="Responsable" htmlFor="lead-owner">
-              <select
+              <input
                 id="lead-owner"
                 value={values.owner}
                 onChange={(event) => setField('owner', event.target.value)}
                 className={controlClass}
-              >
-                {leadOwners.map((owner) => (
-                  <option key={owner} value={owner}>
-                    {owner}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
 
             {error && (

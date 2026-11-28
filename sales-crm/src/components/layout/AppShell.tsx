@@ -8,7 +8,8 @@ import {
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { findNavItem } from '@/app/navigation'
+import { getNavTrail } from '@/app/navigation'
+import { Breadcrumb } from '@/components/layout/Breadcrumb'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { useTheme } from '@/lib/useTheme'
@@ -33,7 +34,10 @@ export function AppShell({
   children,
 }: Props) {
   const { theme, toggleTheme } = useTheme()
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(
+    () =>
+      typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1024px)').matches,
+  )
   const [isPaletteOpen, setIsPaletteOpen] = useState(false)
 
   useEffect(() => {
@@ -47,6 +51,15 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)')
+    const onChange = () => {
+      if (!media.matches) setIsSidebarOpen(false)
+    }
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
   const handleSelect = (id: string) => {
     if (id === 'search') {
       setIsPaletteOpen(true)
@@ -55,10 +68,10 @@ export function AppShell({
     onSelect(id)
   }
 
-  const activeTitle = findNavItem(activeId)?.title ?? 'Tableau de bord'
+  const trail = getNavTrail(activeId)
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
+    <div className="flex h-full max-h-full w-full min-w-0 overflow-hidden bg-background">
       <aside
         className={`h-full shrink-0 overflow-hidden border-r border-border bg-card transition-[width,opacity] duration-300 ${
           isSidebarOpen ? 'w-[260px] opacity-100' : 'w-0 border-none opacity-0'
@@ -74,14 +87,14 @@ export function AppShell({
         />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4">
-          <div className="flex items-center gap-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
               aria-label="Afficher ou masquer la navigation"
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               {isSidebarOpen ? (
                 <PanelLeftClose className="size-[18px]" strokeWidth={1.5} />
@@ -89,16 +102,14 @@ export function AppShell({
                 <PanelLeftOpen className="size-[18px]" strokeWidth={1.5} />
               )}
             </button>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="truncate">{workspace}</span>
-              <span>/</span>
-              <span className="truncate font-medium text-foreground">
-                {activeTitle}
-              </span>
-            </div>
+            <Breadcrumb
+              workspace={workspace}
+              trail={trail}
+              onNavigate={handleSelect}
+            />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setIsPaletteOpen(true)}
@@ -120,12 +131,12 @@ export function AppShell({
                 <Moon className="size-[18px]" strokeWidth={1.5} />
               )}
             </button>
-            <span className="size-8 rounded-full border border-primary/20 bg-primary/10" />
+            <span className="size-8 shrink-0 rounded-full border border-primary/20 bg-primary/10" />
           </div>
         </header>
 
-        <main className="scrollbar-none flex-1 overflow-y-auto p-6">
-          {children}
+        <main className="crm-scroll min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
+          <div className="mx-auto min-w-0 max-w-full">{children}</div>
         </main>
       </div>
 

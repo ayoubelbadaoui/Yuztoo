@@ -20,14 +20,16 @@ export function SidebarNav({
   badges,
 }: Props) {
   return (
-    <div className="flex h-full w-[260px] flex-col p-3">
-      <WorkspaceSwitcher
-        selected={workspace}
-        workspaces={workspaces}
-        onSelect={onWorkspaceSelect}
-      />
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden p-3">
+      <div className="shrink-0">
+        <WorkspaceSwitcher
+          selected={workspace}
+          workspaces={workspaces}
+          onSelect={onWorkspaceSelect}
+        />
+      </div>
 
-      <nav className="scrollbar-none mt-2 flex flex-1 flex-col gap-4 overflow-y-auto">
+      <nav className="scrollbar-none mt-2 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto">
         {navGroups.map((group, index) => (
           <div key={group.heading ?? index} className="flex flex-col gap-0.5">
             {group.heading && (
@@ -48,7 +50,7 @@ export function SidebarNav({
         ))}
       </nav>
 
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-4">
+      <div className="mt-2 flex shrink-0 flex-col gap-0.5 border-t border-border pt-3">
         {navBottomItems.map((item) => (
           <NavItemRow
             key={item.id}

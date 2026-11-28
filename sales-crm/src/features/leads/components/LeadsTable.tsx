@@ -6,6 +6,7 @@ import type { Lead } from '@/features/leads/domain/lead'
 import {
   formatAmount,
   instagramUrl,
+  leadSourceLabels,
   leadTypeLabels,
   priorityLabels,
 } from '@/features/leads/domain/lead'
@@ -110,6 +111,7 @@ export function LeadsTable({
                     </p>
                     <p className="truncate text-[12px] text-muted-foreground">
                       {lead.company}
+                      {` · ${leadSourceLabels[lead.source]}`}
                       {lead.yuztooStorefront ? ' · Vitrine' : ''}
                     </p>
                   </div>

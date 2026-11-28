@@ -7,18 +7,37 @@ Product-ops surface rebuilt **inside** Sales CRM (`sales-crm/`), same React + CS
 1. In Sales CRM, open the workspace switcher.
 2. Choose **CMS App Yuztoo** → `window.open(.../?cms=1)`.
 3. `App.tsx` gates on `?cms=1` (after public devis / contrat params) and renders `CmsApp` with its own shell (no Sales nav).
+4. Nav syncs the URL like Sales: `?cms=1` (dashboard) or `?cms=1&page=stores|clients|images|actu`. Back/forward works via `popstate`.
 
-## Screens (phase 1)
+## Page map (canonical)
 
-| Nav | Module | Status |
-|-----|--------|--------|
-| Tableau de bord | KPI counts (boutiques, publiées, clients, bloqués…) | Live (mock) |
-| Boutiques | List / search / filter / edit / publier / retirer · pagination 25 | Live (mock) |
-| Clients | List / search / filter / edit / bloquer / débloquer · pagination 25 | Live (mock) |
-| Images app | Fixed design-safe media catalog (logo + heroes + **16 categories** + empty) | Live (mock + localStorage) |
-| Force update | Hard gate when installed build &lt; platform min (`app_config/force_update`) | Flutter + Firebase live — CMS UI pending (see handoff) |
-| Actu Yuztoo | Editorial feed → in-app full page (`yuztoo_news`) | **Live** via Edge → Firebase + per-actu publish gate; Flutter dual-query |
-| Statistiques / Audit / Paramètres | Placeholders | V2 |
+Source of truth in code: `sales-crm/src/features/cms-app/domain/cmsSitemap.ts` (shell nav + breadcrumbs read this).
+
+**Kind split (mandatory):** CMS never mixes the two. **Commerçant** = Firebase boutique / vitrine. **Client** = Firebase app buyer. Sales CRM leads stay in the Sales window (optional `salesCrmLeadId` only).
+
+| Nav id | Title | Kind | Status | Container | Data |
+|--------|-------|------|--------|-----------|------|
+| `dashboard` | Tableau de bord | both | **Live** | `CmsDashboardPage` | Edge `cms-catalog` `getOverview` |
+| `stores` | Commerçants | merchant | **Live** (support fiche + publish + city picker) | `MerchantsPage` | Edge `listMerchants` / `getMerchant` / `updateMerchant` / `setMerchantStatus` |
+| `clients` | Clients | client | **Live** (support fiche: profil app + dual roles + readiness + block) | `ClientsPage` | Edge `listClients` / `getClient` / `updateClient` / `setClientStatus` |
+| `images` | Images app | n/a | **Partial** (local catalog + gate) | `CmsImagesPage` | localStorage → Edge media later |
+| `actu` | Actu Yuztoo | client | **Live** | `CmsActuPage` | Edge `cms-yuztoo-news` → Firebase |
+| `force-update` | Force update | n/a | **Planned** (Flutter live) | — | `app_config/force_update` |
+| `stats` | Statistiques | both | **Planned** V2 | — | — |
+| `audit` | Journal d'audit | n/a | **Planned** V2 | — | — |
+| `settings` | Paramètres | n/a | **Planned** V2 | — | — |
+
+```
+?cms=1
+└── CmsAppShell
+    ├── dashboard     → KPIs commerçants | clients
+    ├── stores        → Boutiques (commerçants) · edit panel
+    ├── clients       → Comptes clients · edit panel
+    ├── images        → Slots média + publish gate
+    ├── actu          → Fil éditorial + publish gate
+    ├── force-update  (planned)
+    ├── stats / audit / settings  (V2)
+```
 
 ## Images app (design-safe catalog)
 
@@ -132,8 +151,11 @@ sales-crm/src/features/cms-app/
 
 | Phase | Behaviour |
 |-------|-----------|
-| **1 (now)** | In-memory mocks in `cmsData.ts` shaped like admin callables (`adminGetOverview`, `adminListMerchants`, `adminListUsers`, status updates). Media overrides in `localStorage`. |
-| **2 (later)** | Services call Edge (`cms-list-merchants`, `cms-upsert-app-media`, …) → Firebase Admin / callables / Storage. Secrets never in `VITE_*`. Account links use `yuztoo_merchant_id` / `salesCrmLeadId` per [Firebase bridge](./supabase/10-firebase-bridge.md). |
+| **1** | In-memory mocks in `cmsData.ts` (set `VITE_CMS_CATALOG_MOCK=1`). Media overrides still in `localStorage`. |
+| **2 (reads — now)** | Dashboard / Boutiques / Clients: Edge `cms-catalog` → HTTPS `crmBridgeCmsCatalog` (`CRM_BRIDGE_SECRET`). Offline: `VITE_CMS_CATALOG_MOCK=1`. |
+| **2 (clients writes — now)** | `updateClient` (displayName, city) + `setClientStatus` (active/blocked + Auth disabled). E-mail/phone read-only. Deploy CF `crmBridgeCmsCatalog` then Edge `cms-catalog`. |
+| **2 (boutiques writes — now)** | `getMerchant` / `updateMerchant` / `setMerchantStatus`. City combobox = Flutter `frenchCities`. |
+| **2 (media writes — later)** | `cms-upsert-app-media`. Secrets never in `VITE_*`. |
 
 Keep legacy `admin/` until CMS App is verified against live Firebase; then deprecate.
 

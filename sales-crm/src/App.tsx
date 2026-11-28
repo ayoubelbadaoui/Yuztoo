@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { findNavItem } from '@/app/navigation'
+import { findNavItem, pageDocumentTitle } from '@/app/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { PlaceholderPage } from '@/components/layout/PlaceholderPage'
 import { LoginPage } from '@/features/auth/containers/LoginPage'
@@ -68,11 +68,32 @@ export default function App() {
   }, [activeId, isAuthenticated])
 
   useEffect(() => {
+    const onPopState = () => setActiveId(pageFromUrl())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => {
+    if (!isAuthenticated) return
     const url = new URL(window.location.href)
+    const current = url.searchParams.get('page') || 'dashboard'
     if (activeId === 'dashboard') url.searchParams.delete('page')
     else url.searchParams.set('page', activeId)
-    window.history.replaceState({}, '', url)
-  }, [activeId])
+
+    if (current === activeId) {
+      window.history.replaceState({ page: activeId }, '', url)
+    } else {
+      window.history.pushState({ page: activeId }, '', url)
+    }
+  }, [activeId, isAuthenticated])
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    const workspaceName =
+      session?.memberships.find((m) => m.workspaceId === session.activeWorkspaceId)
+        ?.workspaceName ?? session?.memberships[0]?.workspaceName
+    document.title = pageDocumentTitle(activeId, workspaceName)
+  }, [activeId, isAuthenticated, session])
 
   const params = new URLSearchParams(window.location.search)
   const shareToken = params.get(SHARE_PARAM)
@@ -89,7 +110,7 @@ export default function App() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-[13px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center bg-background text-[13px] text-muted-foreground">
         Chargement de la session…
       </div>
     )

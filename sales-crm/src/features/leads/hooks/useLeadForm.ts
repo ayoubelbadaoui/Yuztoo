@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react'
 
-import type { Lead, LeadStage, LeadType } from '@/features/leads/domain/lead'
+import type {
+  Lead,
+  LeadSource,
+  LeadStage,
+  LeadType,
+} from '@/features/leads/domain/lead'
 import { updateLead } from '@/features/leads/services/leadService'
 
 export type LeadFormValues = {
@@ -11,17 +16,29 @@ export type LeadFormValues = {
   stage: LeadStage
   amount: string
   owner: string
+  email: string
+  phone: string
+  instagram: string
+  trade: string
+  priority: '' | '1' | '2' | '3' | '4'
+  source: LeadSource
 }
 
 function toForm(lead: Lead): LeadFormValues {
   return {
     name: lead.name,
     company: lead.company === '—' ? '' : lead.company,
-    city: lead.city,
+    city: lead.city === '—' ? '' : lead.city,
     type: lead.type,
     stage: lead.stage,
     amount: lead.amount > 0 ? String(lead.amount) : '',
     owner: lead.owner,
+    email: lead.email ?? '',
+    phone: lead.phone ?? '',
+    instagram: lead.instagram ?? '',
+    trade: lead.trade ?? '',
+    priority: lead.priority ? String(lead.priority) as '1' | '2' | '3' | '4' : '',
+    source: lead.source,
   }
 }
 
@@ -49,11 +66,17 @@ export function useLeadForm(lead: Lead, onSaved: (updated: Lead) => void) {
       return
     }
 
-    const amount = values.amount.trim() === '' ? 0 : Number(values.amount)
+    const amount =
+      values.amount.trim() === '' ? 0 : Number(values.amount.replace(',', '.'))
     if (Number.isNaN(amount) || amount < 0) {
       setError('Le montant doit être un nombre positif.')
       return
     }
+
+    const priority =
+      values.priority === ''
+        ? null
+        : (Number(values.priority) as 1 | 2 | 3 | 4)
 
     setIsSaving(true)
     const { data, error: failure } = await updateLead(lead.id, {
@@ -64,11 +87,17 @@ export function useLeadForm(lead: Lead, onSaved: (updated: Lead) => void) {
       stage: values.stage,
       amount,
       owner: values.owner,
+      email: values.email,
+      phone: values.phone,
+      instagram: values.instagram,
+      trade: values.trade,
+      priority,
+      source: values.source,
     })
     setIsSaving(false)
 
     if (failure || !data) {
-      setError('Enregistrement impossible. Réessayez.')
+      setError(failure?.message ?? 'Enregistrement impossible. Réessayez.')
       return
     }
     onSaved(data)

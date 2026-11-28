@@ -6,8 +6,29 @@ function ago(days: number): string {
   return new Date(Date.now() - days * day).toISOString()
 }
 
+
+function mockMerchant(
+  partial: Partial<CmsMerchant> &
+    Pick<CmsMerchant, 'id' | 'displayName' | 'city' | 'status' | 'updatedAt'>,
+): CmsMerchant {
+  return {
+    name: partial.displayName,
+    email: null,
+    phone: null,
+    address: null,
+    description: null,
+    websiteUrl: null,
+    logoUrl: null,
+    bannerUrl: null,
+    ownerUid: null,
+    salesCrmLeadId: null,
+    ...partial,
+    name: partial.name ?? partial.displayName,
+  }
+}
+
 const seedMerchants: CmsMerchant[] = [
-  {
+  mockMerchant({
     id: 'm_boulangerie_marche',
     displayName: 'Boulangerie du Marché',
     city: 'Paris',
@@ -15,9 +36,8 @@ const seedMerchants: CmsMerchant[] = [
     phone: '+33612440011',
     status: 'published',
     updatedAt: ago(1),
-    salesCrmLeadId: null,
-  },
-  {
+  }),
+  mockMerchant({
     id: 'm_studio_nadia',
     displayName: 'Studio Coiffure Nadia',
     city: 'Lyon',
@@ -26,8 +46,9 @@ const seedMerchants: CmsMerchant[] = [
     status: 'published',
     updatedAt: ago(2),
     salesCrmLeadId: 'LD-1041',
-  },
-  {
+    ownerUid: 'u_nadia',
+  }),
+  mockMerchant({
     id: 'm_patisserie_zohra',
     displayName: 'Pâtisserie Zohra',
     city: 'Lille',
@@ -36,8 +57,8 @@ const seedMerchants: CmsMerchant[] = [
     status: 'unpublished',
     updatedAt: ago(5),
     salesCrmLeadId: 'LD-1035',
-  },
-  {
+  }),
+  mockMerchant({
     id: 'm_garage_tazi',
     displayName: 'Garage Tazi Auto',
     city: 'Paris',
@@ -46,8 +67,8 @@ const seedMerchants: CmsMerchant[] = [
     status: 'draft',
     updatedAt: ago(3),
     salesCrmLeadId: 'LD-1034',
-  },
-  {
+  }),
+  mockMerchant({
     id: 'm_fleurs_co',
     displayName: 'Fleurs & Co',
     city: 'Belfort',
@@ -56,8 +77,8 @@ const seedMerchants: CmsMerchant[] = [
     status: 'published',
     updatedAt: ago(0),
     salesCrmLeadId: 'LD-1043',
-  },
-  {
+  }),
+  mockMerchant({
     id: 'm_anthracite',
     displayName: 'Anthracite Tattoo',
     city: 'Belfort',
@@ -65,9 +86,8 @@ const seedMerchants: CmsMerchant[] = [
     phone: '+33753884943',
     status: 'published',
     updatedAt: ago(4),
-    salesCrmLeadId: null,
-  },
-  {
+  }),
+  mockMerchant({
     id: 'm_levain',
     displayName: 'Au Levain Doré',
     city: 'Montbéliard',
@@ -75,81 +95,14 @@ const seedMerchants: CmsMerchant[] = [
     phone: '+33673253991',
     status: 'draft',
     updatedAt: ago(8),
-    salesCrmLeadId: null,
-  },
-  {
+  }),
+  mockMerchant({
     id: 'm_deleted_demo',
     displayName: 'Ancienne Boutique Demo',
     city: 'Nantes',
-    email: null,
-    phone: null,
     status: 'deleted',
     updatedAt: ago(20),
-    salesCrmLeadId: null,
-  },
-]
-
-const seedClients: CmsClient[] = [
-  {
-    id: 'u_karim',
-    displayName: 'Karim Belhaj',
-    email: 'karim.belhaj@email.fr',
-    phone: '+33611112222',
-    city: 'Paris',
-    status: 'active',
-    createdAt: ago(40),
-    salesCrmLeadId: null,
-  },
-  {
-    id: 'u_nadia',
-    displayName: 'Nadia Cherkaoui',
-    email: 'nadia@studio-coiffure.fr',
-    phone: '+33629147603',
-    city: 'Lyon',
-    status: 'active',
-    createdAt: ago(60),
-    salesCrmLeadId: 'LD-1041',
-  },
-  {
-    id: 'u_fatima',
-    displayName: 'Fatima Zahra El Khattabi',
-    email: 'fz.elkhattabi@email.fr',
-    phone: '+33633334444',
-    city: 'Marseille',
-    status: 'active',
-    createdAt: ago(12),
-    salesCrmLeadId: null,
-  },
-  {
-    id: 'u_blocked',
-    displayName: 'Compte test bloqué',
-    email: 'blocked@yuztoo.com',
-    phone: null,
-    city: '—',
-    status: 'blocked',
-    createdAt: ago(90),
-    salesCrmLeadId: null,
-  },
-  {
-    id: 'u_deleted',
-    displayName: 'Ancien client',
-    email: 'ancien@email.fr',
-    phone: null,
-    city: 'Toulouse',
-    status: 'deleted',
-    createdAt: ago(200),
-    salesCrmLeadId: null,
-  },
-  {
-    id: 'u_rania',
-    displayName: 'Rania Soussi',
-    email: 'rania.soussi@email.fr',
-    phone: '+33655556666',
-    city: 'Nantes',
-    status: 'active',
-    createdAt: ago(7),
-    salesCrmLeadId: null,
-  },
+  }),
 ]
 
 const merchantCities = [
@@ -170,9 +123,10 @@ const merchantStatuses: MerchantStatus[] = [
   'published',
 ]
 
+
 const extraMerchants: CmsMerchant[] = Array.from({ length: 28 }, (_, i) => {
   const n = i + 1
-  return {
+  return mockMerchant({
     id: `m_extra_${String(n).padStart(2, '0')}`,
     displayName: `Boutique démo ${n}`,
     city: merchantCities[i % merchantCities.length]!,
@@ -181,24 +135,113 @@ const extraMerchants: CmsMerchant[] = Array.from({ length: 28 }, (_, i) => {
     status: merchantStatuses[i % merchantStatuses.length]!,
     updatedAt: ago(n),
     salesCrmLeadId: n % 5 === 0 ? `LD-9${String(n).padStart(3, '0')}` : null,
-  }
+  })
 })
+
+function mockClient(
+  partial: Partial<CmsClient> &
+    Pick<CmsClient, 'id' | 'displayName' | 'city' | 'status' | 'createdAt'>,
+): CmsClient {
+  return {
+    firstName: null,
+    lastName: null,
+    email: null,
+    phone: null,
+    dateOfBirth: null,
+    photoUrl: null,
+    salesCrmLeadId: null,
+    hasClientRole: true,
+    hasMerchantRole: false,
+    primaryRole: 'client',
+    merchantId: null,
+    onboardingClient: 'completed',
+    onboardingMerchant: 'not_started',
+    ...partial,
+  }
+}
+
+const seedClients: CmsClient[] = [
+  mockClient({
+    id: 'u_karim',
+    displayName: 'Karim Belhaj',
+    firstName: 'Karim',
+    lastName: 'Belhaj',
+    email: 'karim.belhaj@email.fr',
+    phone: '+33611112222',
+    city: 'Paris',
+    status: 'active',
+    createdAt: ago(40),
+    dateOfBirth: '1990-03-12',
+  }),
+  mockClient({
+    id: 'u_sara',
+    displayName: 'Sara Benali',
+    firstName: 'Sara',
+    lastName: 'Benali',
+    email: 'sara.benali@email.fr',
+    phone: '+33633334444',
+    city: 'Lyon',
+    status: 'active',
+    createdAt: ago(25),
+    dateOfBirth: '1988-11-02',
+  }),
+  mockClient({
+    id: 'u_nadia',
+    displayName: 'Nadia Coiffure',
+    firstName: 'Nadia',
+    lastName: 'Coiffure',
+    email: 'nadia@studio-coiffure.fr',
+    phone: '+33629147603',
+    city: 'Lyon',
+    status: 'active',
+    createdAt: ago(60),
+    dateOfBirth: '1985-07-20',
+    hasMerchantRole: true,
+    primaryRole: 'merchant',
+    merchantId: 'm_studio_nadia',
+    onboardingMerchant: 'completed',
+  }),
+  mockClient({
+    id: 'u_blocked',
+    displayName: 'Compte bloqué démo',
+    firstName: 'Compte',
+    lastName: 'Bloqué',
+    email: 'blocked@yuztoo.com',
+    city: 'Nantes',
+    status: 'blocked',
+    createdAt: ago(90),
+    dateOfBirth: '1995-01-01',
+  }),
+  mockClient({
+    id: 'u_deleted',
+    displayName: 'Compte supprimé démo',
+    city: 'Lille',
+    status: 'deleted',
+    createdAt: ago(120),
+  }),
+]
 
 const clientCities = ['Paris', 'Lyon', 'Nice', 'Rennes', 'Dijon', 'Reims']
 const clientStatuses: ClientStatus[] = ['active', 'active', 'active', 'blocked']
 
 const extraClients: CmsClient[] = Array.from({ length: 30 }, (_, i) => {
   const n = i + 1
-  return {
+  return mockClient({
     id: `u_extra_${String(n).padStart(2, '0')}`,
     displayName: `Client démo ${n}`,
+    firstName: 'Client',
+    lastName: `Démo ${n}`,
     email: `client${n}@yuztoo.com`,
     phone: n % 3 === 0 ? null : `+336${String(20000000 + n).slice(0, 8)}`,
     city: clientCities[i % clientCities.length]!,
     status: clientStatuses[i % clientStatuses.length]!,
     createdAt: ago(n + 3),
     salesCrmLeadId: n % 7 === 0 ? `LD-8${String(n).padStart(3, '0')}` : null,
-  }
+    dateOfBirth: n % 4 === 0 ? null : '1992-06-01',
+    hasMerchantRole: n % 11 === 0,
+    primaryRole: n % 11 === 0 ? 'merchant' : 'client',
+    merchantId: n % 11 === 0 ? `m_extra_${String(n).padStart(2, '0')}` : null,
+  })
 })
 
 /**

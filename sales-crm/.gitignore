@@ -27,3 +27,4 @@ dist-ssr
 # local media smoke fixtures
 public/cms-defaults/test-publish.*
 supabase/.temp/
+.hostinger/

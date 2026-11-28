@@ -3,6 +3,8 @@
 **Quick reference — read before starting each feature.**  
 Adapted from IMIGO CRM Holly Book.
 
+**Full gate (order + DoD):** [FEATURE-DELIVERY-BIBLE.md](./FEATURE-DELIVERY-BIBLE.md) — tick that bible’s §9 before calling any feature done.
+
 ---
 
 ## Feature creation checklist

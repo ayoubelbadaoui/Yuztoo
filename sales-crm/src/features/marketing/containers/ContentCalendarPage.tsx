@@ -1,198 +1,197 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { useState } from 'react'
 
-import { networkMixLabel } from '@/features/marketing/domain/channel'
-import type { Post } from '@/features/marketing/domain/post'
-import {
-  formatSchedule,
-  postFormatLabels,
-} from '@/features/marketing/domain/post'
-import { recurrenceFreqLabels } from '@/features/marketing/domain/recurrence'
+import { ContentCalendarAgenda } from '@/features/marketing/components/ContentCalendarAgenda'
+import { ContentCalendarGrid } from '@/features/marketing/components/ContentCalendarGrid'
+import { PostComposer } from '@/features/marketing/components/PostComposer'
 import { PostDetailPanel } from '@/features/marketing/components/PostDetailPanel'
-import {
-  useChannels,
-  useMarketing,
-} from '@/features/marketing/hooks/useMarketing'
-import {
-  formatMonthLabel,
-  isSameDay,
-  monthGridDays,
-  weekdayLabels,
-} from '@/lib/dates'
+import type { Post } from '@/features/marketing/domain/post'
+import { useChannels } from '@/features/marketing/hooks/useMarketing'
+import type { CalendarStatusFilter } from '@/features/marketing/hooks/useContentCalendar'
+import { useContentCalendar } from '@/features/marketing/hooks/useContentCalendar'
+import { formatMonthLabel, startOfDay } from '@/lib/dates'
+
+const filters: { id: CalendarStatusFilter; label: string }[] = [
+  { id: 'all', label: 'Toutes' },
+  { id: 'pending', label: 'À venir' },
+  { id: 'published', label: 'Publiées' },
+  { id: 'failed', label: 'Échecs' },
+]
 
 export function ContentCalendarPage() {
-  const { posts, reload } = useMarketing()
+  const {
+    anchor,
+    days,
+    selectedDay,
+    setSelectedDay,
+    statusFilter,
+    setStatusFilter,
+    entriesOnDay,
+    selectedEntries,
+    monthStats,
+    error,
+    isLoading,
+    shiftMonth,
+    goToday,
+    reload,
+  } = useContentCalendar()
   const { channels } = useChannels()
-  const [anchor, setAnchor] = useState(() => new Date())
-  const [selected, setSelected] = useState<Post | null>(null)
-
-  const days = useMemo(() => monthGridDays(anchor), [anchor])
-  const today = new Date()
-
-  const shiftMonth = (offset: number) => {
-    setAnchor((current) => {
-      const next = new Date(current)
-      next.setMonth(next.getMonth() + offset)
-      return next
-    })
-  }
-
-  const postsOn = (day: Date) =>
-    posts.filter((post) => {
-      const when = post.scheduledAt ?? post.publishedAt
-      return when ? isSameDay(new Date(when), day) : false
-    })
+  const [selectedPost, setSelectedPost] = useState<Post | null>(null)
+  const [isComposing, setIsComposing] = useState(false)
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
-            Calendrier éditorial
-          </h1>
-          <p className="text-[13px] text-muted-foreground">
-            Ce qui part, quand, et sur combien de comptes.
-          </p>
+    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[32rem] min-w-0 flex-col gap-4">
+      <header className="flex shrink-0 flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              Calendrier éditorial
+            </h1>
+            <p className="text-[13px] text-muted-foreground">
+              Sorties Meta du mois — données live, pas de mock.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Mois précédent"
+                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="min-w-36 px-1 text-center text-[13px] font-medium text-foreground">
+                {formatMonthLabel(anchor)}
+              </span>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Mois suivant"
+                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={goToday}
+              className="h-9 rounded-lg border border-border bg-card px-3 text-[12px] text-foreground transition-colors hover:bg-muted"
+            >
+              Aujourd’hui
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsComposing(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground"
+            >
+              <Plus className="size-4" strokeWidth={1.75} />
+              Publier
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => shiftMonth(-1)}
-            aria-label="Mois précédent"
-            className="rounded-md border border-border p-1.5 text-muted-foreground transition-colors hover:bg-muted"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          <span className="min-w-36 text-center text-[13px] font-medium text-foreground">
-            {formatMonthLabel(anchor)}
-          </span>
-          <button
-            type="button"
-            onClick={() => shiftMonth(1)}
-            aria-label="Mois suivant"
-            className="rounded-md border border-border p-1.5 text-muted-foreground transition-colors hover:bg-muted"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAnchor(new Date())}
-            className="h-8 rounded-lg border border-border px-2.5 text-[12px] text-foreground transition-colors hover:bg-muted"
-          >
-            Ce mois
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-card p-0.5">
+            {filters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setStatusFilter(item.id)}
+                className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] transition-colors ${
+                  statusFilter === item.id
+                    ? 'bg-accent font-medium text-accent-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-muted-foreground">
+            <span>
+              <span className="font-medium text-foreground">
+                {monthStats.total}
+              </span>{' '}
+              ce mois
+            </span>
+            <span>
+              À venir{' '}
+              <span className="font-medium text-foreground">
+                {monthStats.pending}
+              </span>
+            </span>
+            <span>
+              Publiées{' '}
+              <span className="font-medium text-foreground">
+                {monthStats.published}
+              </span>
+            </span>
+            {monthStats.failed > 0 && (
+              <span className="text-destructive">
+                Échecs{' '}
+                <span className="font-medium">{monthStats.failed}</span>
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
-      <div className="flex min-h-[32rem] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
-        <div className="grid shrink-0 grid-cols-7 border-b border-border">
-          {weekdayLabels.map((label) => (
-            <span
-              key={label}
-              className="px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-            >
-              {label}
-            </span>
-          ))}
+      {error && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-[13px] text-destructive">
+          Impossible de charger le calendrier.
         </div>
+      )}
 
-        <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
-          {days.map((day) => {
-            const dayPosts = postsOn(day)
-            const isCurrentMonth = day.getMonth() === anchor.getMonth()
-
-            return (
-              <div
-                key={day.toISOString()}
-                className={`scrollbar-none flex min-h-0 flex-col gap-1 overflow-y-auto border-b border-r border-border p-1 last:border-r-0 ${
-                  isCurrentMonth ? '' : 'bg-muted/30'
-                }`}
-              >
-                <span
-                  className={`text-[11px] tabular-nums ${
-                    isSameDay(day, today)
-                      ? 'font-semibold text-primary'
-                      : isCurrentMonth
-                        ? 'text-muted-foreground'
-                        : 'text-muted-foreground/50'
-                  }`}
-                >
-                  {day.getDate()}
-                </span>
-
-                {dayPosts.map((post) => {
-                  const targets = post.targets
-                    .map((target) =>
-                      channels.find(
-                        (channel) => channel.id === target.channelId,
-                      ),
-                    )
-                    .filter((channel): channel is NonNullable<typeof channel> =>
-                      Boolean(channel),
-                    )
-                  return (
-                    <button
-                      key={post.id}
-                      type="button"
-                      onClick={() => setSelected(post)}
-                      title={`${postFormatLabels[post.format]} · ${networkMixLabel(targets)}`}
-                      className={`flex w-full flex-col gap-0.5 rounded-md px-1.5 py-1 text-left transition-colors ${
-                        post.status === 'published'
-                          ? 'bg-success/10 hover:bg-success/20'
-                          : post.status === 'failed' ||
-                              post.status === 'partial'
-                            ? 'bg-destructive/10 hover:bg-destructive/20'
-                            : 'bg-primary/10 hover:bg-primary/20'
-                      }`}
-                    >
-                      <span className="truncate text-[10px] font-medium text-foreground">
-                        {postFormatLabels[post.format]}
-                        {post.recurrence.freq !== 'once'
-                          ? ` · ${recurrenceFreqLabels[post.recurrence.freq]}`
-                          : ''}
-                      </span>
-                      <span className="truncate text-[10px] text-muted-foreground">
-                        {post.caption}
-                      </span>
-                      <span className="truncate text-[10px] text-muted-foreground">
-                        {targets.length > 0
-                          ? networkMixLabel(targets)
-                          : `${post.targets.length} comptes`}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            )
-          })}
+      {isLoading && !error && (
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_20rem]">
+          <div className="animate-pulse rounded-xl bg-muted" />
+          <div className="hidden animate-pulse rounded-xl bg-muted lg:block" />
         </div>
-      </div>
+      )}
 
-      {selected && (
+      {!isLoading && !error && (
+        <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+          <ContentCalendarGrid
+            days={days}
+            anchor={anchor}
+            selectedDay={selectedDay}
+            entriesOnDay={entriesOnDay}
+            onSelectDay={(day) => setSelectedDay(startOfDay(day))}
+          />
+          <ContentCalendarAgenda
+            day={selectedDay}
+            entries={selectedEntries}
+            channels={channels}
+            onSelect={(entry) => setSelectedPost(entry.post)}
+          />
+        </div>
+      )}
+
+      {selectedPost && (
         <PostDetailPanel
-          post={selected}
+          post={selectedPost}
           channels={channels}
-          onClose={() => setSelected(null)}
+          onClose={() => setSelectedPost(null)}
           onChanged={() => {
-            setSelected(null)
+            setSelectedPost(null)
             void reload()
           }}
         />
       )}
 
-      <p className="shrink-0 text-[11px] text-muted-foreground">
-        {posts.length > 0 &&
-          `Prochaine sortie : ${
-            posts
-              .filter((post) => post.status === 'scheduled' && post.scheduledAt)
-              .sort((a, b) =>
-                (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''),
-              )
-              .map((post) => formatSchedule(post.scheduledAt as string))[0] ??
-            'aucune'
-          }`}
-      </p>
+      {isComposing && (
+        <PostComposer
+          channels={channels.filter((c) => c.status !== 'disconnected')}
+          onClose={() => setIsComposing(false)}
+          onPublished={() => {
+            setIsComposing(false)
+            void reload()
+          }}
+        />
+      )}
     </div>
   )
 }

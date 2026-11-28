@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { allNavItems } from '@/app/navigation'
+import { allNavItems, getNavTrail } from '@/app/navigation'
 
 type Props = {
   onClose: () => void
@@ -48,23 +48,33 @@ export function CommandPalette({ onClose, onSelect }: Props) {
               Aucun résultat
             </p>
           )}
-          {results.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onSelect(item.id)
-                onClose()
-              }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] text-popover-foreground transition-colors hover:bg-accent"
-            >
-              <item.icon
-                className="size-4 text-muted-foreground"
-                strokeWidth={1.5}
-              />
-              {item.title}
-            </button>
-          ))}
+          {results.map((item) => {
+            const trail = getNavTrail(item.id)
+              .map((crumb) => crumb.title)
+              .join(' / ')
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelect(item.id)
+                  onClose()
+                }}
+                className="flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] text-popover-foreground transition-colors hover:bg-accent"
+              >
+                <item.icon
+                  className="size-4 shrink-0 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{item.title}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {trail}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>

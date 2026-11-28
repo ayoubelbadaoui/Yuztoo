@@ -50,36 +50,58 @@ export function useMarketing() {
   const [summary, setSummary] = useState<MarketingSummary | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [revision, setRevision] = useState(0)
 
-  const load = useCallback(async () => {
+  /** Counts + summary — only on workspace change / mutations. */
+  useEffect(() => {
+    let cancelled = false
     if (!workspaceId) {
-      setPosts([])
       setCounts(null)
       setSummary(null)
-      setIsLoading(false)
       return
     }
-
-    const [list, totals, stats] = await Promise.all([
-      getPosts(workspaceId, filter),
+    void Promise.all([
       getPostCounts(workspaceId),
       getMarketingSummary(workspaceId),
-    ])
-    const failure = list.error ?? totals.error ?? stats.error
-    if (failure) {
-      setError(failure)
-    } else {
-      setError(null)
-      setPosts(list.data ?? [])
+    ]).then(([totals, stats]) => {
+      if (cancelled) return
+      const failure = totals.error ?? stats.error
+      if (failure) {
+        setError(failure)
+        return
+      }
       setCounts(totals.data)
       setSummary(stats.data)
+    })
+    return () => {
+      cancelled = true
     }
-    setIsLoading(false)
-  }, [filter, workspaceId])
+  }, [workspaceId, revision])
 
   useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      if (!workspaceId) {
+        setPosts([])
+        setIsLoading(false)
+        return
+      }
+      setIsLoading(true)
+      const list = await getPosts(workspaceId, filter)
+      if (cancelled) return
+      if (list.error) {
+        setError(list.error)
+      } else {
+        setError(null)
+        setPosts(list.data ?? [])
+      }
+      setIsLoading(false)
+    }
     void load()
-  }, [load])
+    return () => {
+      cancelled = true
+    }
+  }, [filter, workspaceId, revision])
 
   return {
     filter,
@@ -89,7 +111,7 @@ export function useMarketing() {
     summary,
     error,
     isLoading,
-    reload: load,
+    reload: () => setRevision((current) => current + 1),
     workspaceId,
   }
 }

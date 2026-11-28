@@ -5,6 +5,7 @@ import {
   Moon,
   Newspaper,
   ReceiptText,
+  RefreshCw,
   Settings,
   Store,
   Sun,
@@ -14,34 +15,25 @@ import { useState } from 'react'
 import type { ElementType, ReactNode } from 'react'
 
 import type { CmsViewId } from '@/features/cms-app/domain/cms'
+import type { CmsPlannedViewId } from '@/features/cms-app/domain/cmsSitemap'
+import {
+  cmsEnabledViewIds,
+  cmsPageTitle,
+  cmsSitemap,
+} from '@/features/cms-app/domain/cmsSitemap'
 import { useTheme } from '@/lib/useTheme'
 
-type NavItem = {
-  id: CmsViewId | 'stats' | 'audit' | 'settings'
-  title: string
-  icon: ElementType
-  disabled?: boolean
-  badge?: string
+const icons: Record<CmsViewId | CmsPlannedViewId, ElementType> = {
+  dashboard: LayoutDashboard,
+  stores: Store,
+  clients: Users,
+  images: Image,
+  actu: Newspaper,
+  'force-update': RefreshCw,
+  stats: BarChart3,
+  audit: ReceiptText,
+  settings: Settings,
 }
-
-const navItems: NavItem[] = [
-  { id: 'dashboard', title: 'Tableau de bord', icon: LayoutDashboard },
-  { id: 'stores', title: 'Boutiques', icon: Store },
-  { id: 'clients', title: 'Clients', icon: Users },
-  { id: 'images', title: 'Images app', icon: Image },
-  { id: 'actu', title: 'Actu Yuztoo', icon: Newspaper },
-  { id: 'stats', title: 'Statistiques', icon: BarChart3, disabled: true, badge: 'V2' },
-  { id: 'audit', title: "Journal d'audit", icon: ReceiptText, disabled: true, badge: 'V2' },
-  { id: 'settings', title: 'Paramètres', icon: Settings, disabled: true, badge: 'V2' },
-]
-
-const enabledViews: CmsViewId[] = [
-  'dashboard',
-  'stores',
-  'clients',
-  'images',
-  'actu',
-]
 
 type Props = {
   activeId: CmsViewId
@@ -52,14 +44,14 @@ type Props = {
 export function CmsAppShell({ activeId, onSelect, children }: Props) {
   const { theme, toggleTheme } = useTheme()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const activeTitle = cmsPageTitle(activeId)
 
-  const activeTitle =
-    navItems.find((item) => item.id === activeId)?.title ?? 'CMS App Yuztoo'
+  const navPages = cmsSitemap.filter((page) => page.id !== 'force-update')
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
+    <div className="flex h-full max-h-full w-full min-w-0 overflow-hidden bg-background">
       <aside
-        className={`flex h-full shrink-0 flex-col border-r border-border bg-card transition-[width] duration-300 ${
+        className={`flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-300 ${
           sidebarOpen ? 'w-[248px]' : 'w-[72px]'
         }`}
       >
@@ -79,23 +71,19 @@ export function CmsAppShell({ activeId, onSelect, children }: Props) {
           )}
         </div>
 
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-          {navItems.map((item) => {
-            const Icon = item.icon
-            const active = item.id === activeId
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+          {navPages.map((page) => {
+            const Icon = icons[page.id]
+            const enabled = cmsEnabledViewIds.includes(page.id as CmsViewId)
+            const active = page.id === activeId
             return (
               <button
-                key={item.id}
+                key={page.id}
                 type="button"
-                disabled={item.disabled}
-                title={item.title}
+                disabled={!enabled}
+                title={`${page.title} — ${page.purpose}`}
                 onClick={() => {
-                  if (
-                    !item.disabled &&
-                    enabledViews.includes(item.id as CmsViewId)
-                  ) {
-                    onSelect(item.id as CmsViewId)
-                  }
+                  if (enabled) onSelect(page.id as CmsViewId)
                 }}
                 className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   active
@@ -106,10 +94,10 @@ export function CmsAppShell({ activeId, onSelect, children }: Props) {
                 <Icon className="size-4 shrink-0" strokeWidth={1.5} />
                 {sidebarOpen && (
                   <>
-                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    {item.badge && (
+                    <span className="min-w-0 flex-1 truncate">{page.title}</span>
+                    {page.status === 'planned' && (
                       <span className="rounded-md bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
-                        {item.badge}
+                        V2
                       </span>
                     )}
                   </>
@@ -121,23 +109,27 @@ export function CmsAppShell({ activeId, onSelect, children }: Props) {
 
         {sidebarOpen && (
           <p className="border-t border-border p-3 text-[11px] leading-relaxed text-muted-foreground">
-            Données produit (boutiques & clients). Le pipeline commercial reste
-            dans la fenêtre Sales CRM.
+            <span className="font-medium text-foreground">Commerçants</span> =
+            boutiques ·{' '}
+            <span className="font-medium text-foreground">Clients</span> = app
+            acheteurs. Pipeline leads = Sales CRM.
           </p>
         )}
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4">
-          <div className="flex items-center gap-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen((open) => !open)}
-              className="rounded-md px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-muted"
+              className="shrink-0 rounded-md px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-muted"
             >
               Menu
             </button>
-            <div className="text-sm text-muted-foreground">
+            <div className="min-w-0 truncate text-sm text-muted-foreground">
+              <span className="text-muted-foreground">CMS</span>
+              <span className="mx-1.5 text-border">/</span>
               <span className="font-medium text-foreground">{activeTitle}</span>
             </div>
           </div>
@@ -145,7 +137,7 @@ export function CmsAppShell({ activeId, onSelect, children }: Props) {
             type="button"
             onClick={toggleTheme}
             aria-label="Basculer le thème"
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent"
+            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent"
           >
             {theme === 'dark' ? (
               <Sun className="size-[18px]" strokeWidth={1.5} />
@@ -154,8 +146,8 @@ export function CmsAppShell({ activeId, onSelect, children }: Props) {
             )}
           </button>
         </header>
-        <main className="scrollbar-none flex-1 overflow-y-auto p-6">
-          {children}
+        <main className="crm-scroll min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
+          <div className="mx-auto min-w-0 max-w-full">{children}</div>
         </main>
       </div>
     </div>

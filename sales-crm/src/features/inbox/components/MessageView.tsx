@@ -2,6 +2,7 @@ import { Archive, Check, Link2, Mail, MapPin, Phone, UserPlus } from 'lucide-rea
 import { useState } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import { ReplyBox } from '@/features/inbox/components/ReplyBox'
 import { SourceBadge } from '@/features/inbox/components/SourceBadge'
 import type { InboxMessage } from '@/features/inbox/domain/message'
@@ -24,14 +25,21 @@ const actionButton =
   'flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[12px] text-foreground transition-colors hover:bg-muted disabled:opacity-40'
 
 export function MessageView({ message, onChanged }: Props) {
+  const { session } = useAuth()
+  const workspaceId = session?.activeWorkspaceId ?? null
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const run = async (action: 'lead' | 'handled' | 'archive') => {
     setIsBusy(true)
+    if (action === 'lead' && !workspaceId) {
+      setIsBusy(false)
+      setError('Aucun espace de travail actif')
+      return
+    }
     const { error: failure } =
       action === 'lead'
-        ? await convertToLead(message.id)
+        ? await convertToLead(message.id, workspaceId!)
         : await setMessageStatus(
             message.id,
             action === 'handled' ? 'handled' : 'archived',

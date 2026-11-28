@@ -2,9 +2,10 @@ import type { Lead } from '@/features/leads/domain/lead'
 import prospection from '@/features/leads/services/prospectionLeads.json'
 
 /**
- * Real prospection commerçants (Excel Yuztoo) — replaces the old dummy merchants.
- * Client segment is empty for now; new clients still arrive via inbox → createLead.
+ * Local seed catalogue for modules still on mockStore (quotes, contracts,
+ * billing, calendar). Live lead lists/CRUD go through `leadService` → Supabase.
  */
 export const mockLeads: Lead[] = (prospection as Lead[]).map((lead) => ({
   ...lead,
+  source: lead.source ?? 'prospection',
 }))

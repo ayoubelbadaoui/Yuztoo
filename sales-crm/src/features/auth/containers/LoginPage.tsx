@@ -51,10 +51,10 @@ export function LoginPage({
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-background px-4">
+    <div className="relative flex h-full min-h-0 w-full items-center justify-center overflow-y-auto bg-background px-4 py-8">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--accent)_0%,_transparent_55%)] opacity-80" />
 
-      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-sm">
+      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Yuztoo Sales
         </p>

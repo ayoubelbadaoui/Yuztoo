@@ -1,51 +1,54 @@
-import { History, MessagesSquare } from 'lucide-react'
-import { useState } from 'react'
+import { History, MessagesSquare, Search } from 'lucide-react'
 
+import { ConversationHeader } from '@/features/social/components/ConversationHeader'
 import { ConversationList } from '@/features/social/components/ConversationList'
 import { MessageThread } from '@/features/social/components/MessageThread'
 import { PlatformTabs } from '@/features/social/components/PlatformTabs'
 import { ReplyComposer } from '@/features/social/components/ReplyComposer'
 import type { PlatformFilter } from '@/features/social/domain/conversation'
-import { platformLabel, replyWindow } from '@/features/social/domain/conversation'
+import { replyWindow } from '@/features/social/domain/conversation'
 import { useHistoryImport } from '@/features/social/hooks/useHistoryImport'
 import { useSocialInbox } from '@/features/social/hooks/useSocialInbox'
 
 const emptyLabels: Record<PlatformFilter, string> = {
-  all: 'Aucune conversation. Importez l’historique ou attendez un nouveau message Messenger / Instagram.',
+  all: 'Aucune conversation. Importez l’historique ou attendez un message.',
   instagram: 'Aucune conversation Instagram pour l’instant.',
   messenger: 'Aucune conversation Facebook pour l’instant.',
 }
 
 export function SocialInboxPage() {
   const {
+    workspaceId,
     conversations,
+    visible,
     selected,
     messages,
+    platform,
+    setPlatform,
+    search,
+    setSearch,
     isLoading,
     isSending,
+    isAttachingLead,
     error,
     select,
     send,
+    createLead,
+    linkLead,
     reload,
   } = useSocialInbox()
-  const [platform, setPlatform] = useState<PlatformFilter>('all')
   const history = useHistoryImport(() => void reload())
-  const visible =
-    platform === 'all'
-      ? conversations
-      : conversations.filter((conversation) => conversation.platform === platform)
-
   const window = replyWindow(selected?.lastInboundAt ?? null)
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[32rem] min-w-0 flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Messages Meta
           </h1>
           <p className="text-[13px] text-muted-foreground">
-            Conversations Instagram et Facebook des comptes connectés.
+            Inbox live · noms CRM quand le lead est lié · réponse sous 24 h.
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -79,16 +82,28 @@ export function SocialInboxPage() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        <section className="flex w-[22rem] shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 lg:flex-row">
+        <section className="flex max-h-[42vh] w-full shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card lg:max-h-none lg:w-[24rem]">
           <PlatformTabs
             conversations={conversations}
             value={platform}
             onChange={setPlatform}
           />
+          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2.5">
+            <Search
+              className="size-4 shrink-0 text-muted-foreground"
+              strokeWidth={1.5}
+            />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Nom, lead, compte…"
+              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+            />
+          </div>
           {isLoading ? (
             <div className="flex flex-col gap-2 p-3">
-              {[0, 1, 2].map((index) => (
+              {[0, 1, 2, 3].map((index) => (
                 <div
                   key={index}
                   className="h-14 animate-pulse rounded-lg bg-muted"
@@ -108,14 +123,14 @@ export function SocialInboxPage() {
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
           {selected ? (
             <>
-              <header className="shrink-0 border-b border-border p-3">
-                <p className="text-[13px] font-medium text-foreground">
-                  {selected.peerName}
-                </p>
-                <p className="text-[12px] text-muted-foreground">
-                  {platformLabel(selected.platform)} · {selected.channelName}
-                </p>
-              </header>
+              <ConversationHeader
+                conversation={selected}
+                workspaceId={workspaceId}
+                isAttachingLead={isAttachingLead}
+                onCreateLead={(type) => void createLead(type)}
+                onLinkLead={(leadId) => void linkLead(leadId)}
+                onLeadChanged={() => void reload()}
+              />
               <MessageThread messages={messages} />
               <ReplyComposer
                 isOpen={window.isOpen}

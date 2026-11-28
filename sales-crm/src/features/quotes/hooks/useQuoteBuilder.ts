@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import type { Lead } from '@/features/leads/domain/lead'
 import {
   getLeadById,
@@ -51,6 +52,9 @@ function toForm(quote: Quote): QuoteFormValues {
 }
 
 export function useQuoteBuilder(quote: Quote | null, onSaved: () => void) {
+  const { session } = useAuth()
+  const workspaceId = session?.activeWorkspaceId ?? null
+
   const [values, setValues] = useState<QuoteFormValues>(() =>
     quote ? toForm(quote) : emptyForm,
   )
@@ -60,16 +64,20 @@ export function useQuoteBuilder(quote: Quote | null, onSaved: () => void) {
 
   useEffect(() => {
     void (async () => {
-      const { data } = await searchLeads('', 50)
+      if (!workspaceId) {
+        setLeads([])
+        return
+      }
+      const { data } = await searchLeads(workspaceId, '', 50)
       const list = data ?? []
       const selectedId = quote?.leadId
       if (selectedId && !list.some((lead) => lead.id === selectedId)) {
-        const { data: selected } = await getLeadById(selectedId)
+        const { data: selected } = await getLeadById(workspaceId, selectedId)
         if (selected) list.unshift(selected)
       }
       setLeads(list)
     })()
-  }, [quote?.leadId])
+  }, [quote?.leadId, workspaceId])
 
   const totals = useMemo(() => computeTotals(values), [values])
 

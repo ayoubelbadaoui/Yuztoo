@@ -84,7 +84,7 @@ See [CMS-APP.md](../CMS-APP.md).
 | Component | Role |
 |-----------|------|
 | Supabase Edge Function e.g. `bridge-to-firebase` | CRM → product: after won / subscription change |
-| Supabase Edge e.g. `cms-list-merchants` | CMS App → Firebase admin callables (phase 2) |
+| Supabase Edge `cms-catalog` | CMS App dashboard / boutiques / clients → HTTPS `crmBridgeCmsCatalog` (reads + client update/status) |
 | Supabase Edge e.g. `cms-upsert-app-media` | CMS Images → Admin CF / Storage (`app_media/{slotId}/current`) + `app_config/app_media_*` |
 | Supabase Edge `cms-yuztoo-news` | CMS Actu → HTTPS `crmBridgeYuztooNews` (`CRM_BRIDGE_SECRET`) → `yuztoo_news` |
 | Firebase Admin CF `adminUpsertAppMediaSlot` / `adminSetAppMediaRelease` | Writers for Flutter remote Images (preview/live gate) |

@@ -43,17 +43,17 @@ export function DashboardPage() {
     .reduce((total, row) => total + row.count, 0)
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-6">
+      <header className="flex min-w-0 flex-col gap-1">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Tableau de bord
         </h1>
         <p className="text-[13px] text-muted-foreground">
-          Données de démonstration — branchement Supabase à venir.
+          Aperçu du pipeline et des derniers leads.
         </p>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Leads ouverts"
           value={String(openCount)}
@@ -80,7 +80,7 @@ export function DashboardPage() {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <RecentLeadsCard leads={data.leads} />
         <PipelineSummaryCard summary={data.summary} />
       </div>

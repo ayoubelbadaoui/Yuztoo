@@ -124,16 +124,21 @@ export async function replyToMessage(
  */
 export async function convertToLead(
   id: string,
+  workspaceId: string,
 ): Promise<Result<InboxMessage>> {
   try {
     const message = find(id)
     if (message.leadId) throw new Error('Ce message a déjà un lead')
 
     const { data: lead, error } = await createLead({
+      workspaceId,
       name: message.senderName,
       company: message.company ?? undefined,
       city: message.city ?? undefined,
       type: message.company ? 'merchant' : 'client',
+      email: message.senderEmail ?? null,
+      phone: message.senderPhone ?? null,
+      source: 'inbound',
     })
     if (error || !lead) throw error ?? new Error('Création du lead impossible')
 

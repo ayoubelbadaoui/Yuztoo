@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import type { Lead } from '@/features/leads/domain/lead'
 import type { PipelineSummary } from '@/features/leads/services/leadService'
 import {
@@ -13,6 +14,9 @@ type DashboardData = {
 }
 
 export function useDashboardData() {
+  const { session } = useAuth()
+  const workspaceId = session?.activeWorkspaceId ?? null
+
   const [data, setData] = useState<DashboardData | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -21,9 +25,17 @@ export function useDashboardData() {
     let cancelled = false
 
     const load = async () => {
+      if (!workspaceId) {
+        setData({ leads: [], summary: [] })
+        setError(null)
+        setIsLoading(false)
+        return
+      }
+
+      setIsLoading(true)
       const [leadsResult, summaryResult] = await Promise.all([
-        getRecentLeads(),
-        getPipelineSummary(),
+        getRecentLeads(workspaceId),
+        getPipelineSummary(workspaceId),
       ])
       if (cancelled) return
 
@@ -31,6 +43,7 @@ export function useDashboardData() {
       if (failure || !leadsResult.data || !summaryResult.data) {
         setError(failure ?? new Error('Données indisponibles'))
       } else {
+        setError(null)
         setData({ leads: leadsResult.data, summary: summaryResult.data })
       }
       setIsLoading(false)
@@ -40,7 +53,7 @@ export function useDashboardData() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [workspaceId])
 
   return { data, error, isLoading }
 }

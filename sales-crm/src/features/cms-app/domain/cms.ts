@@ -9,30 +9,100 @@ export type CmsViewId =
   | 'images'
   | 'actu'
 
+/**
+ * Product-ops account kinds in CMS (Firebase).
+ * Distinct from Sales CRM `LeadType` — same vocabulary, separate systems.
+ */
+export type CmsAccountKind = 'merchant' | 'client'
+
+export const cmsAccountKindLabels: Record<CmsAccountKind, string> = {
+  merchant: 'Commerçant',
+  client: 'Client',
+}
+
+export const cmsAccountKindHints: Record<CmsAccountKind, string> = {
+  merchant: 'Boutique / vitrine produit',
+  client: 'Compte acheteur / app client',
+}
+
 export type MerchantStatus = 'draft' | 'published' | 'unpublished' | 'deleted'
 
 export type ClientStatus = 'active' | 'blocked' | 'deleted'
 
 export type CmsMerchant = {
   id: string
+  name: string
   displayName: string
   city: string
   email: string | null
   phone: string | null
+  address: string | null
+  description: string | null
+  websiteUrl: string | null
+  logoUrl: string | null
+  bannerUrl: string | null
+  ownerUid: string | null
   status: MerchantStatus
   updatedAt: string
   salesCrmLeadId: string | null
 }
 
-export type CmsClient = {
+export type CmsMerchantOwner = {
   id: string
   displayName: string
   email: string | null
   phone: string | null
+  hasClientRole: boolean
+  hasMerchantRole: boolean
+  primaryRole: 'client' | 'merchant' | null
+}
+
+export type CmsMerchantDetail = {
+  merchant: CmsMerchant
+  owner: CmsMerchantOwner | null
+}
+
+export type CmsClient = {
+  id: string
+  displayName: string
+  firstName: string | null
+  lastName: string | null
+  email: string | null
+  phone: string | null
   city: string
+  dateOfBirth: string | null
+  photoUrl: string | null
   status: ClientStatus
   createdAt: string
   salesCrmLeadId: string | null
+  hasClientRole: boolean
+  hasMerchantRole: boolean
+  primaryRole: 'client' | 'merchant' | null
+  merchantId: string | null
+  onboardingClient: string | null
+  onboardingMerchant: string | null
+}
+
+export type CmsClientAuth = {
+  disabled: boolean
+  emailVerified: boolean
+  lastSignInTime: string | null
+  creationTime: string | null
+  providers: string[]
+}
+
+export type CmsClientLinkedMerchant = {
+  id: string
+  displayName: string
+  city: string
+  status: string | null
+}
+
+/** Full support payload from `getClient`. */
+export type CmsClientDetail = {
+  client: CmsClient
+  auth: CmsClientAuth | null
+  merchant: CmsClientLinkedMerchant | null
 }
 
 export type CmsOverview = {

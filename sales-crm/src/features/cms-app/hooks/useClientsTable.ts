@@ -3,14 +3,18 @@ import { useEffect, useState } from 'react'
 import type { ClientStatus, CmsClient } from '@/features/cms-app/domain/cms'
 import { CMS_PAGE_SIZE } from '@/features/cms-app/domain/cms'
 import {
+  getClient,
   listClients,
   setClientStatus,
   updateClient,
   type ClientPatch,
 } from '@/features/cms-app/services/clientService'
 
+const SEARCH_DEBOUNCE_MS = 350
+
 export function useClientsTable() {
   const [search, setSearchState] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatusState] = useState<ClientStatus | 'all'>('all')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSizeState] = useState(CMS_PAGE_SIZE)
@@ -22,26 +26,39 @@ export function useClientsTable() {
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
     let cancelled = false
-    void listClients({ search, status, page, pageSize }).then(
-      ({ data, error: failure }) => {
-        if (cancelled) return
-        if (failure || !data) {
-          setError(failure?.message ?? 'Chargement impossible')
-        } else {
-          setError(null)
-          setItems(data.items)
-          setTotal(data.total)
-          setTotalPages(data.totalPages)
-          if (data.page !== page) setPage(data.page)
-        }
-        setIsLoading(false)
-      },
-    )
+    setIsLoading(true)
+    // Search results are a single page from the bridge — always request page 1.
+    const requestPage = debouncedSearch ? 1 : page
+    void listClients({
+      search: debouncedSearch,
+      status,
+      page: requestPage,
+      pageSize,
+    }).then(({ data, error: failure }) => {
+      if (cancelled) return
+      if (failure || !data) {
+        setError(failure?.message ?? 'Chargement impossible')
+      } else {
+        setError(null)
+        setItems(data.items)
+        setTotal(data.total)
+        setTotalPages(data.totalPages)
+        if (data.page !== page) setPage(data.page)
+      }
+      setIsLoading(false)
+    })
     return () => {
       cancelled = true
     }
-  }, [search, status, page, pageSize, revision])
+  }, [debouncedSearch, status, page, pageSize, revision])
 
   const setSearch = (value: string) => {
     setSearchState(value)
@@ -59,6 +76,14 @@ export function useClientsTable() {
   }
 
   const reload = () => setRevision((n) => n + 1)
+
+  const loadDetail = async (id: string) => {
+    const { data, error: failure } = await getClient(id)
+    if (failure || !data) {
+      return { detail: null, error: failure?.message ?? 'Chargement impossible' }
+    }
+    return { detail: data, error: null }
+  }
 
   const save = async (id: string, patch: ClientPatch) => {
     const { error: failure } = await updateClient(id, patch)
@@ -89,6 +114,7 @@ export function useClientsTable() {
     isLoading,
     error,
     reload,
+    loadDetail,
     save,
     changeStatus,
   }

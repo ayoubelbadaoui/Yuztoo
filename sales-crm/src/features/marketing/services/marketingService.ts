@@ -83,16 +83,84 @@ async function loadPost(id: string): Promise<Post> {
   return mapPost(data as PostRow)
 }
 
+export const POSTS_PAGE_SIZE = 40
+
+export type CalendarEntry = {
+  runId: string
+  runAt: string
+  runStatus: PostRunStatus
+  occurrenceIndex: number
+  post: Post
+}
+
+type CalendarRunRow = {
+  id: string
+  run_at: string
+  status: PostRunStatus
+  occurrence_index: number
+  marketing_posts: PostRow | PostRow[] | null
+}
+
+/**
+ * Editorial calendar — runs in a date window only (not the whole catalogue).
+ * Recurring series appear on each occurrence via `marketing_post_runs`.
+ */
+export async function getCalendarEntries(
+  workspaceId: string,
+  fromIso: string,
+  toIso: string,
+  limit = 200,
+): Promise<Result<CalendarEntry[]>> {
+  try {
+    const cap = Math.min(300, Math.max(1, limit))
+    const { data, error } = await supabase
+      .from('marketing_post_runs')
+      .select(
+        `
+        id, run_at, status, occurrence_index,
+        marketing_posts ( ${POST_SELECT} )
+      `,
+      )
+      .eq('workspace_id', workspaceId)
+      .gte('run_at', fromIso)
+      .lte('run_at', toIso)
+      .neq('status', 'cancelled')
+      .order('run_at', { ascending: true })
+      .limit(cap)
+    if (error) throw new Error(error.message)
+
+    const entries: CalendarEntry[] = []
+    for (const row of (data ?? []) as CalendarRunRow[]) {
+      const raw = row.marketing_posts
+      const postRow = Array.isArray(raw) ? raw[0] : raw
+      if (!postRow) continue
+      entries.push({
+        runId: row.id,
+        runAt: row.run_at,
+        runStatus: row.status,
+        occurrenceIndex: row.occurrence_index,
+        post: mapPost(postRow),
+      })
+    }
+    return { data: entries, error: null }
+  } catch (error) {
+    return { data: null, error: error as Error }
+  }
+}
+
 export async function getPosts(
   workspaceId: string,
   filter: PostFilter = 'all',
+  limit = POSTS_PAGE_SIZE,
 ): Promise<Result<Post[]>> {
   try {
+    const cap = Math.min(100, Math.max(1, limit))
     let query = supabase
       .from('marketing_posts')
       .select(POST_SELECT)
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: false })
+      .limit(cap)
 
     if (filter !== 'all') query = query.eq('status', filter)
 
@@ -111,35 +179,42 @@ export async function getPostCounts(
   workspaceId: string,
 ): Promise<Result<Record<PostFilter, number>>> {
   try {
-    const { data, error } = await supabase
-      .from('marketing_posts')
-      .select('status')
-      .eq('workspace_id', workspaceId)
-    if (error) throw new Error(error.message)
-    const rows = data ?? []
-    const count = (status: PostStatus) =>
-      rows.filter((row) => row.status === status).length
-    return {
-      data: {
-        all: rows.length,
-        draft: count('draft'),
-        scheduled: count('scheduled'),
-        publishing: count('publishing'),
-        published: count('published'),
-        partial: count('partial'),
-        failed: count('failed'),
-      },
-      error: null,
+    const statuses: PostStatus[] = [
+      'draft',
+      'scheduled',
+      'publishing',
+      'published',
+      'partial',
+      'failed',
+    ]
+    const countOnly = (status?: PostStatus) => {
+      let builder = supabase
+        .from('marketing_posts')
+        .select('id', { count: 'exact', head: true })
+        .eq('workspace_id', workspaceId)
+      if (status) builder = builder.eq('status', status)
+      return builder
     }
+
+    const [all, ...byStatus] = await Promise.all([
+      countOnly(),
+      ...statuses.map((status) => countOnly(status)),
+    ])
+    const failure = all.error ?? byStatus.find((row) => row.error)?.error
+    if (failure) throw new Error(failure.message)
+
+    const data = { all: all.count ?? 0 } as Record<PostFilter, number>
+    statuses.forEach((status, index) => {
+      data[status] = byStatus[index]?.count ?? 0
+    })
+    return { data, error: null }
   } catch (error) {
     return { data: null, error: error as Error }
   }
 }
 
+/** Channel connection strip — post totals come from `getPostCounts` (no duplicate scan). */
 export type MarketingSummary = {
-  reach30d: number
-  engagementRate: number
-  scheduledCount: number
   connectedCount: number
   expiringCount: number
 }
@@ -148,19 +223,12 @@ export async function getMarketingSummary(
   workspaceId: string,
 ): Promise<Result<MarketingSummary>> {
   try {
-    const [{ data: channels, error: channelError }, counts] = await Promise.all([
-      getChannels(workspaceId),
-      getPostCounts(workspaceId),
-    ])
+    const { data: channels, error: channelError } = await getChannels(workspaceId)
     if (channelError) throw channelError
-    if (counts.error) throw counts.error
     const list = channels ?? []
 
     return {
       data: {
-        reach30d: 0,
-        engagementRate: 0,
-        scheduledCount: counts.data?.scheduled ?? 0,
         connectedCount: list.filter((channel) => channel.status !== 'disconnected')
           .length,
         expiringCount: list.filter((channel) => channel.status === 'expiring')

@@ -3,29 +3,36 @@ import { Fragment } from 'react'
 import type { Lead, LeadStage } from '@/features/leads/domain/lead'
 import { formatAmount, leadStageLabels } from '@/features/leads/domain/lead'
 import { PipelineCard } from '@/features/pipeline/components/PipelineCard'
+import { pipelineStageAccent } from '@/features/pipeline/domain/pipelineUi'
 import type { DragState } from '@/features/pipeline/hooks/useKanbanDrag'
 
 type Props = {
   stage: LeadStage
   leads: Lead[]
+  totalCount: number
+  totalAmount: number
   drag: DragState | null
   onCardPointerDown: (event: React.PointerEvent, lead: Lead) => void
   onCardClick: (lead: Lead) => void
+  onMoveToStage: (lead: Lead, stage: LeadStage) => void
   registerColumn: (stage: LeadStage, element: HTMLElement | null) => void
 }
 
 export function PipelineColumn({
   stage,
   leads,
+  totalCount,
+  totalAmount,
   drag,
   onCardPointerDown,
   onCardClick,
+  onMoveToStage,
   registerColumn,
 }: Props) {
-  const total = leads.reduce((sum, lead) => sum + lead.amount, 0)
   const isTarget = drag?.target?.stage === stage
   const visible = leads.filter((lead) => lead.id !== drag?.lead.id)
   const placeholderAt = isTarget ? (drag?.target?.index ?? 0) : -1
+  const truncated = totalCount > leads.length
 
   const placeholder = (
     <li
@@ -36,19 +43,24 @@ export function PipelineColumn({
   )
 
   return (
-    <section className="flex h-full w-72 shrink-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between px-1 pb-2">
+    <section className="flex h-full w-[min(100%,18rem)] shrink-0 flex-col sm:w-72">
+      <header className="flex shrink-0 flex-col gap-1.5 px-0.5 pb-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-[13px] font-semibold text-foreground">
+          <span
+            className={`size-2 shrink-0 rounded-full ${pipelineStageAccent[stage]}`}
+            aria-hidden
+          />
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {leadStageLabels[stage]}
           </h2>
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">
-            {leads.length}
+          <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-md border border-border px-1.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+            {totalCount}
           </span>
         </div>
-        <span className="text-[11px] tabular-nums text-muted-foreground">
-          {total > 0 ? formatAmount(total) : '—'}
-        </span>
+        <div className={`h-px w-full ${pipelineStageAccent[stage]} opacity-50`} />
+        <p className="text-[11px] tabular-nums text-muted-foreground">
+          {totalAmount > 0 ? formatAmount(totalAmount) : '—'}
+        </p>
       </header>
 
       <ul
@@ -67,6 +79,7 @@ export function PipelineColumn({
                 lead={lead}
                 onPointerDown={(event) => onCardPointerDown(event, lead)}
                 onClick={() => onCardClick(lead)}
+                onMoveToStage={(next) => onMoveToStage(lead, next)}
               />
             </li>
           </Fragment>
@@ -74,8 +87,14 @@ export function PipelineColumn({
         {placeholderAt >= visible.length && placeholder}
 
         {visible.length === 0 && placeholderAt < 0 && (
-          <li className="flex flex-1 items-center justify-center py-6 text-[12px] text-muted-foreground">
-            Aucun lead
+          <li className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border py-8 text-[12px] text-muted-foreground">
+            Déposer ici
+          </li>
+        )}
+
+        {truncated && (
+          <li className="py-2 text-center text-[11px] text-muted-foreground">
+            +{totalCount - leads.length} autres · liste dans Leads
           </li>
         )}
       </ul>

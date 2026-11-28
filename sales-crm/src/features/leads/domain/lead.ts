@@ -10,6 +10,17 @@ export type LeadStage =
 
 export type StorefrontStatus = 'online' | 'offline'
 
+/** How the lead entered the CRM. */
+export type LeadSource =
+  | 'manual'
+  | 'website'
+  | 'inbound'
+  | 'prospection'
+  | 'referral'
+  | 'salon'
+  | 'social'
+  | 'other'
+
 export type Lead = {
   id: string
   name: string
@@ -20,7 +31,7 @@ export type Lead = {
   amount: number
   owner: string
   updatedAt: string
-  /** Instagram handle without @ — null when the source had no IG. */
+  /** Instagram handle without @ — null when unknown. */
   instagram: string | null
   email: string | null
   phone: string | null
@@ -28,6 +39,8 @@ export type Lead = {
   trade: string | null
   /** Priorité commerciale 1–4. */
   priority: 1 | 2 | 3 | 4 | null
+  /** Origin channel — always set (defaults to manual). */
+  source: LeadSource
   /** Déjà une vitrine Yuztoo. */
   yuztooStorefront: boolean | null
   storefrontStatus: StorefrontStatus | null
@@ -47,6 +60,28 @@ export const leadStageLabels: Record<LeadStage, string> = {
   lost: 'Perdu',
 }
 
+export const leadSourceLabels: Record<LeadSource, string> = {
+  manual: 'Saisie CRM',
+  website: 'Site web',
+  inbound: 'Demande entrante',
+  prospection: 'Prospection',
+  referral: 'Parrainage',
+  salon: 'Salon / événement',
+  social: 'Réseaux sociaux',
+  other: 'Autre',
+}
+
+export const leadSourceOrder: LeadSource[] = [
+  'manual',
+  'website',
+  'inbound',
+  'prospection',
+  'referral',
+  'salon',
+  'social',
+  'other',
+]
+
 export const priorityLabels: Record<1 | 2 | 3 | 4, string> = {
   1: 'Priorité 1',
   2: 'Priorité 2',
@@ -54,13 +89,8 @@ export const priorityLabels: Record<1 | 2 | 3 | 4, string> = {
   4: 'Priorité 4',
 }
 
-/** Sales reps available for assignment, until the team table exists. */
-export const leadOwners = [
-  'Non assigné',
-  'Sara M.',
-  'Ayoub T.',
-  'Yasmine K.',
-] as const
+/** Fallback when no owner is set. Real names come from the form / session — not a mock roster. */
+export const UNASSIGNED_OWNER = 'Non assigné'
 
 /** Ordered stages, used by the pipeline board and the funnel summary. */
 export const leadStageOrder: LeadStage[] = [
@@ -79,6 +109,9 @@ export const leadStageOrder: LeadStage[] = [
 export const LEAD_PAGE_SIZE = 25
 
 export const LEAD_PAGE_SIZE_OPTIONS = [25, 50, 100] as const
+
+/** Max cards fetched per kanban column — never dump the full workspace. */
+export const PIPELINE_STAGE_CAP = 40
 
 export function instagramUrl(handle: string): string {
   const clean = handle.replace(/^@/, '').trim()

@@ -9,7 +9,8 @@ This Sales CRM is **not Firebase** — product/mobile Yuztoo stays on Firebase; 
 
 | Priority | Document |
 |----------|----------|
-| 1 | [CRM-HOLLY-BOOK.md](./CRM-HOLLY-BOOK.md) — checklist before every feature |
+| **0** | **[FEATURE-DELIVERY-BIBLE.md](./FEATURE-DELIVERY-BIBLE.md) — mandatory gate for every feature (order, UI/UX, DB, business, security, perf)** |
+| 1 | [CRM-HOLLY-BOOK.md](./CRM-HOLLY-BOOK.md) — short checklist while coding |
 | 2 | [supabase/README.md](./supabase/README.md) — **Supabase bible** (architecture, RLS, Edge, perf, security) |
 | 3 | [DDD_COMPLIANCE_PROMPT.md](./DDD_COMPLIANCE_PROMPT.md) — mandatory DDD rules |
 | 4 | [SECURITY_GUIDELINES.md](./SECURITY_GUIDELINES.md) — auth, RLS, secrets |
@@ -33,4 +34,5 @@ Root **[AGENTS.md](../../AGENTS.md)** — instructions for AI / contributors on 
 | **CMS App Yuztoo** (same SPA, `?cms=1`) | Sales CRM UI + (later) Edge → Firebase | Product ops: boutiques / clients |
 
 They connect when a sales account must create or **update** a product account (and the reverse): server bridge + stable IDs — do not share one database.  
-Contract: [supabase/10-firebase-bridge.md](./supabase/10-firebase-bridge.md). CMS screen map: [CMS-APP.md](./CMS-APP.md).
+Contract: [supabase/10-firebase-bridge.md](./supabase/10-firebase-bridge.md).  
+CMS page map (each screen): [CMS-APP.md](./CMS-APP.md#page-map-canonical) · code `cmsSitemap.ts`.

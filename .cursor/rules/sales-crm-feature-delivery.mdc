@@ -1,0 +1,16 @@
+---
+description: Mandatory Feature Delivery Bible for every Sales CRM feature task (order, UI/UX, DB, security, perf)
+alwaysApply: true
+---
+
+# Sales CRM — Feature Delivery Bible
+
+When working on **Sales CRM** (`sales-crm/`, branch `crm-sales-yuztoo`, `docs/sales-crm/**`):
+
+1. **Read and follow** [`docs/sales-crm/FEATURE-DELIVERY-BIBLE.md`](docs/sales-crm/FEATURE-DELIVERY-BIBLE.md) before coding.
+2. Fill **§0 scope** (story, roles, acceptance) before edits.
+3. Deliver in **§1 order**: domain → migration → RLS → service → hooks → UI → optimisation → verify.
+4. Before claiming done: tick **§9** checklist (loading/empty/error, pagination, RLS, no service role in browser, advisors, typecheck).
+5. Still obey existing rules: DDD services-only Supabase, security RLS, no Firebase in Sales CRM features.
+
+UI-only mock work is allowed only if the user explicitly scoped it that way — mark DB/security steps as deferred, never as done.
