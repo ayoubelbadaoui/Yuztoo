@@ -185,6 +185,7 @@ export function PipelinePage() {
 
       {creating && (
         <LeadCreatePanel
+          defaultType="all"
           onClose={() => setCreating(false)}
           onCreated={() => {
             setCreating(false)

@@ -12,7 +12,6 @@ function mockMerchant(
     Pick<CmsMerchant, 'id' | 'displayName' | 'city' | 'status' | 'updatedAt'>,
 ): CmsMerchant {
   return {
-    name: partial.displayName,
     email: null,
     phone: null,
     address: null,
