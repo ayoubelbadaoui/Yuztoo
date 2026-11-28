@@ -5,27 +5,64 @@ part of 'store_profile_screen.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _StoreProfileErrorBack extends StatelessWidget {
-  const _StoreProfileErrorBack();
+  const _StoreProfileErrorBack({required this.onBack, this.onRetry});
+
+  final VoidCallback onBack;
+
+  /// Re-fetches the page. Without it a transient network failure stayed
+  /// "Commerce introuvable" until the app restarted (provider is cached).
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.store_outlined,
-              size: 48, color: StorefrontColors.primaryGold),
-          const SizedBox(height: 16),
-          Text(
-            'Commerce introuvable',
-            style: GoogleFonts.outfit(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: StorefrontColors.textSecondary,
+    return Column(
+      children: [
+        _StoreProfileTopBar(title: 'Commerce', onBack: onBack),
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.store_outlined,
+                    size: 48, color: StorefrontColors.primaryGold),
+                const SizedBox(height: 16),
+                Text(
+                  'Commerce introuvable',
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: StorefrontColors.textSecondary,
+                  ),
+                ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Vérifiez votre connexion puis réessayez.',
+                    style: GoogleFonts.outfit(
+                      fontSize: 13,
+                      color: StorefrontColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded,
+                        color: StorefrontColors.primaryGold),
+                    label: Text(
+                      'Réessayer',
+                      style: GoogleFonts.outfit(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: StorefrontColors.primaryGold,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -39,116 +76,127 @@ class _StoreProfileErrorBack extends StatelessWidget {
 class _StoreProfileOffline extends StatelessWidget {
   const _StoreProfileOffline({
     required this.merchantName,
+    required this.onBack,
     this.isFollowing = false,
     this.isUnfollowBusy = false,
     this.onUnfollow,
   });
 
   final String merchantName;
+  final VoidCallback onBack;
   final bool isFollowing;
   final bool isUnfollowBusy;
   final VoidCallback? onUnfollow;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color:
-                            StorefrontColors.primaryGold.withValues(alpha: 0.1),
-                      ),
-                      child: const Icon(
-                        Icons.storefront_outlined,
-                        size: 36,
-                        color: StorefrontColors.primaryGold,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      merchantName,
-                      style: GoogleFonts.outfit(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: StorefrontColors.navyDark,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Ce commerce est actuellement hors ligne.',
-                      style: GoogleFonts.outfit(
-                        fontSize: 14,
-                        color: StorefrontColors.textSecondary,
-                        height: 1.5,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isFollowing
-                          ? 'Vous pouvez le retirer de votre carnet Yuztoo.'
-                          : 'Revenez plus tard ou contactez-le directement.',
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        color: StorefrontColors.textSecondary,
-                        height: 1.5,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (isFollowing && onUnfollow != null) ...[
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: isUnfollowBusy ? null : onUnfollow,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: StorefrontColors.navyDark,
-                            side: const BorderSide(
+    return Column(
+      children: [
+        _StoreProfileTopBar(title: merchantName, onBack: onBack),
+        Expanded(
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 40),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: StorefrontColors.primaryGold
+                                  .withValues(alpha: 0.1),
+                            ),
+                            child: const Icon(
+                              Icons.storefront_outlined,
+                              size: 36,
                               color: StorefrontColors.primaryGold,
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
                           ),
-                          child: isUnfollowBusy
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                          const SizedBox(height: 20),
+                          Text(
+                            merchantName,
+                            style: GoogleFonts.outfit(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: StorefrontColors.navyDark,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Ce commerce est actuellement hors ligne.',
+                            style: GoogleFonts.outfit(
+                              fontSize: 14,
+                              color: StorefrontColors.textSecondary,
+                              height: 1.5,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            isFollowing
+                                ? 'Vous pouvez le retirer de votre carnet Yuztoo.'
+                                : 'Revenez plus tard ou contactez-le directement.',
+                            style: GoogleFonts.outfit(
+                              fontSize: 13,
+                              color: StorefrontColors.textSecondary,
+                              height: 1.5,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          if (isFollowing && onUnfollow != null) ...[
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: isUnfollowBusy ? null : onUnfollow,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: StorefrontColors.navyDark,
+                                  side: const BorderSide(
                                     color: StorefrontColors.primaryGold,
                                   ),
-                                )
-                              : Text(
-                                  'Ne plus suivre',
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
-                        ),
+                                child: isUnfollowBusy
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: StorefrontColors.primaryGold,
+                                        ),
+                                      )
+                                    : Text(
+                                        'Ne plus suivre',
+                                        style: GoogleFonts.outfit(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ],
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -176,7 +224,7 @@ class _SectionLabel extends StatelessWidget {
 }
 
 /// Promotions list shown in the Accueil tab.
-class _PromotionsList extends StatelessWidget {
+class _PromotionsList extends ConsumerStatefulWidget {
   const _PromotionsList({
     required this.promotions,
     required this.onPromoTap,
@@ -185,7 +233,81 @@ class _PromotionsList extends StatelessWidget {
   final void Function(Promotion) onPromoTap;
 
   @override
+  ConsumerState<_PromotionsList> createState() => _PromotionsListState();
+}
+
+class _PromotionsListState extends ConsumerState<_PromotionsList> {
+  /// Optimistic overlay until Firestore confirms (or we revert on failure).
+  final Map<String, PromotionEngagement> _optimistic = {};
+  final Set<String> _pending = {};
+
+  String get _engagementKey {
+    final promotions = widget.promotions;
+    if (promotions.isEmpty) return '';
+    final merchantId = promotions.first.merchantId;
+    final auth = ref.read(auth_providers.authStateProvider);
+    final viewerId = promotionViewerIdFromAuth(auth);
+    return promotionEngagementKey(
+      merchantId: merchantId,
+      promotionIds: promotions.map((p) => p.id).toList(),
+      viewerId: viewerId,
+    );
+  }
+
+  PromotionEngagement _resolved(
+    String promoId,
+    Map<String, PromotionEngagement> live,
+  ) =>
+      _optimistic[promoId] ??
+      live[promoId] ??
+      PromotionEngagement(promotionId: promoId);
+
+  Future<void> _onToggleLike({
+    required String merchantId,
+    required String viewerId,
+    required String promotionId,
+    required PromotionEngagement current,
+  }) async {
+    if (_pending.contains(promotionId)) return;
+    final nextLiked = !current.likedByMe;
+    setState(() {
+      _pending.add(promotionId);
+      _optimistic[promotionId] = current.copyWith(
+        likedByMe: nextLiked,
+        likesCount:
+            (current.likesCount + (nextLiked ? 1 : -1)).clamp(0, 1 << 30),
+      );
+    });
+
+    final liked = await ref.read(togglePromotionLikeProvider)(
+      merchantId: merchantId,
+      viewerId: viewerId,
+      promotionId: promotionId,
+    );
+
+    if (!mounted) return;
+    if (liked == null) {
+      setState(() {
+        _pending.remove(promotionId);
+        _optimistic.remove(promotionId);
+      });
+      return;
+    }
+
+    setState(() {
+      _pending.remove(promotionId);
+      _optimistic[promotionId] = PromotionEngagement(
+        promotionId: promotionId,
+        likesCount: _optimistic[promotionId]?.likesCount ?? current.likesCount,
+        likedByMe: liked,
+      );
+    });
+    ref.invalidate(promotionEngagementMapProvider(_engagementKey));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final promotions = widget.promotions;
     if (promotions.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -214,6 +336,47 @@ class _PromotionsList extends StatelessWidget {
       );
     }
 
+    final merchantId = promotions.first.merchantId;
+    final auth = ref.watch(auth_providers.authStateProvider);
+    final viewerId = promotionViewerIdFromAuth(auth);
+    final canLike = auth is Authenticated &&
+        viewerId != null &&
+        viewerId.isNotEmpty &&
+        viewerId != merchantId;
+    final engagementAsync = ref.watch(
+      promotionEngagementMapProvider(
+        promotionEngagementKey(
+          merchantId: merchantId,
+          promotionIds: promotions.map((p) => p.id).toList(),
+          viewerId: viewerId,
+        ),
+      ),
+    );
+    final live = engagementAsync.valueOrNull ?? const {};
+
+    // Drop optimistic rows once live data matches (server confirmed).
+    if (_optimistic.isNotEmpty) {
+      final stale = <String>[];
+      for (final e in _optimistic.entries) {
+        final server = live[e.key];
+        if (server != null &&
+            server.likedByMe == e.value.likedByMe &&
+            !_pending.contains(e.key)) {
+          stale.add(e.key);
+        }
+      }
+      if (stale.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          setState(() {
+            for (final id in stale) {
+              _optimistic.remove(id);
+            }
+          });
+        });
+      }
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -228,6 +391,9 @@ class _PromotionsList extends StatelessWidget {
               : daysLeft == 1
                   ? 'Expire demain'
                   : 'Valide $daysLeft jours';
+          final eng = _resolved(promo.id, live);
+          final likes = eng.likesCount;
+          final likedByMe = eng.likedByMe;
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -253,13 +419,12 @@ class _PromotionsList extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: isExpired ? null : () => onPromoTap(promo),
+                  onTap: isExpired ? null : () => widget.onPromoTap(promo),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Icon
                         Container(
                           width: 44,
                           height: 44,
@@ -279,7 +444,6 @@ class _PromotionsList extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        // Content
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,32 +470,74 @@ class _PromotionsList extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: isExpired
-                                      ? const Color(0xFFEEEEEE)
-                                      : StorefrontColors.primaryGold
-                                          .withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  validText,
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: isExpired
-                                        ? StorefrontColors.textSecondary
-                                        : StorefrontColors.primaryGold,
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: isExpired
+                                          ? const Color(0xFFEEEEEE)
+                                          : StorefrontColors.primaryGold
+                                              .withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      validText,
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: isExpired
+                                            ? StorefrontColors.textSecondary
+                                            : StorefrontColors.primaryGold,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 10),
+                                  Icon(
+                                    likedByMe
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    size: 14,
+                                    color: likedByMe
+                                        ? const Color(0xFFFF5A7A)
+                                        : StorefrontColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '$likes',
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: StorefrontColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        if (!isExpired)
+                        if (!isExpired && canLike)
+                          IconButton(
+                            tooltip: likedByMe ? 'Retirer le like' : 'Liker',
+                            onPressed: _pending.contains(promo.id)
+                                ? null
+                                : () => _onToggleLike(
+                                      merchantId: merchantId,
+                                      viewerId: viewerId!,
+                                      promotionId: promo.id,
+                                      current: eng,
+                                    ),
+                            icon: Icon(
+                              likedByMe
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: likedByMe
+                                  ? const Color(0xFFFF5A7A)
+                                  : StorefrontColors.primaryGold,
+                            ),
+                          )
+                        else if (!isExpired)
                           const Icon(
                             Icons.chevron_right_rounded,
                             color: StorefrontColors.primaryGold,
@@ -824,10 +1030,24 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
     final followersCount =
         (fetchedFollowersCount + _followersCountDelta).clamp(0, 1 << 30);
 
-    return Stack(
+    return Column(
       children: [
+        // Safety menu (block / report) is hidden on the merchant's OWN
+        // storefront (preview) and for guests: blocking is a per-account
+        // preference and signalements need a verified reporter.
+        _StoreProfileTopBar(
+          title: name,
+          onBack: widget.onBack,
+          onMore: userId != null && userId.isNotEmpty && userId != merchant.id
+              ? () => _openSafetyMenu(
+                    context,
+                    merchant: merchant,
+                    userId: userId,
+                  )
+              : null,
+        ),
         // ── Scrollable body ──────────────────────────────────────────────────
-        Positioned.fill(
+        Expanded(
           child: RefreshIndicator(
             color: StorefrontColors.primaryGold,
             backgroundColor: Colors.white,
@@ -857,6 +1077,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
               }
             },
             child: SingleChildScrollView(
+              controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics()),
               padding: EdgeInsets.only(
@@ -865,11 +1086,10 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Banner (full-bleed, absorbs the status-bar space)
+                  // Banner (full-bleed, below the white top bar)
                   StoreProfileBannerSection(
                     bannerImageUrl: merchant.bannerUrl ?? merchant.logoUrl,
                     profileImageUrl: merchant.logoUrl ?? merchant.bannerUrl,
-                    topPadding: MediaQuery.of(context).padding.top,
                   ),
                   const SizedBox(height: 56), // room for the overlapping logo
 
@@ -957,6 +1177,10 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
 
                         // Followers pill
                         _FollowersPill(count: followersCount),
+                        const SizedBox(height: 8),
+                        _MobilityAccessibilityPill(
+                          level: merchant.mobilityAccessibility,
+                        ),
                         const SizedBox(height: 16),
 
                         const SizedBox(height: 0),
@@ -1011,6 +1235,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
                     _HoraireTab(hours: hours),
                   ] else if (_activeTab == 'actualite') ...[
                     _ActualiteTab(
+                      merchantId: merchant.id,
                       imageUrls: merchant.newsImageUrls ?? const [],
                       description: merchant.description,
                     ),
@@ -1028,24 +1253,6 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
             ),
           ),
         ),
-
-        // ── Safety menu overlay (block / report) ─────────────────────────────
-        // Hidden on the merchant's OWN storefront (preview view) — there's
-        // nothing meaningful to block or report on yourself. Hidden for
-        // guests too: blocking a shop is a per-account preference and
-        // signalements need a verified reporter for moderation triage.
-        if (userId != null && userId.isNotEmpty && userId != merchant.id)
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            right: 12,
-            child: _StorefrontMoreMenuButton(
-              onTap: () => _openSafetyMenu(
-                context,
-                merchant: merchant,
-                userId: userId,
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -1424,7 +1631,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: StorefrontColors.textSecondary,
-                    decoration: TextDecoration.underline,
+                    decoration: TextDecoration.none,
                   ),
                 ),
         ),
@@ -1699,11 +1906,9 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
     _followCoachmarkEntry = null;
   }
 
-  /// Spotlights the real "Suivre ce commerce" CTA so a logged-in non-follower
-  /// understands that following is what registers their passage. Tapping the
-  /// highlighted button follows AND chains straight into the fidélité flow via
-  /// [_handleFollowToggle] (→ record passage automatic / open active_validation
-  /// manual) — so there's no need to tap the badge / scan a second time.
+  /// Spotlights the real "Suivre ce commerce" CTA for a logged-in non-follower
+  /// after a scan. Following only adds the shop to the carnet; passage
+  /// validation stays a separate scan/NFC/BLE action once they follow.
   ///
   /// Falls back to [_showScanFollowFirstSheet] when the CTA isn't laid out
   /// (e.g. scrolled off-screen) so the funnel never dead-ends.
@@ -1737,11 +1942,15 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
       final entry = OverlayEntry(
         builder: (_) => _FollowPassageCoachmark(
           targetRect: target,
-          title: loyaltyActive
-              ? 'Suivez pour valider votre passage'
-              : 'Suivez $name',
+          resolveTargetRect: () {
+            final ctx = _followCtaKey.currentContext;
+            final rb = ctx?.findRenderObject();
+            if (rb is! RenderBox || !rb.attached || !rb.hasSize) return null;
+            return rb.localToGlobal(Offset.zero) & rb.size;
+          },
+          title: loyaltyActive ? 'Suivez ce commerce' : 'Suivez $name',
           message: loyaltyActive
-              ? 'Ajoutez $name à votre carnet : votre passage sera enregistré automatiquement juste après.'
+              ? 'Ajoutez $name à votre carnet. Ensuite, scannez à nouveau pour valider votre passage.'
               : 'Ajoutez $name à votre carnet pour suivre ses actualités et ses avantages.',
           ctaHint: 'Touchez « Suivre ce commerce »',
           onTargetTap: () {
@@ -1760,12 +1969,11 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
     });
   }
 
-  /// Logged-in client scanned but does not follow yet — follow before passage.
+  /// Logged-in client scanned but does not follow yet.
   ///
   /// Opened by [_handleVitrineScanArrival] on [ScanVisitNotFollowing]:
-  /// "Suivre ce commerce" follows and then surfaces the welcome gift via
-  /// [_afterScanFollowSuccess]; "Plus tard" leaves the storefront browsable
-  /// (the regular Suivre CTA goes through [_handleFollowToggle]).
+  /// following only adds the shop to the carnet (+ welcome gift). Passage
+  /// validation requires a later scan while already following.
   Future<void> _showScanFollowFirstSheet(
     BuildContext context,
     Merchant merchant,
@@ -1846,7 +2054,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
                       _scanFollowHelpStep(
                         Icons.contactless_rounded,
                         '2. Validez votre passage',
-                        'On enregistre votre visite juste après.',
+                        'Scannez une 2ᵉ fois une fois abonné pour enregistrer la visite.',
                       ),
                       const SizedBox(height: 14),
                       _scanFollowHelpStep(
@@ -1902,9 +2110,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
                     ),
                     alignment: Alignment.center,
                     child: Text(
-                      loyaltyActive
-                          ? 'Suivre et continuer'
-                          : 'Suivre ce commerce',
+                      'Suivre ce commerce',
                       style: GoogleFonts.outfit(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -1983,67 +2189,53 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
     );
   }
 
-  /// After a non-follower follows from the scan sheet: surface the welcome
-  /// gift (if configured), then **continue to the merchant's fidélité flow**
-  /// — record the passage automatically (automatic mode → celebration) or
-  /// open an `active_validations` session (manual mode → live banner).
+  /// Welcome gift only — shared by the regular Suivre CTA and the scan
+  /// follow sheet. Must not record a loyalty passage.
+  Future<void> _showWelcomeGiftAfterFollow(
+    BuildContext context,
+    Merchant merchant,
+  ) async {
+    final welcomeGift = merchant.welcomeGiftDescription?.trim() ?? '';
+    if (welcomeGift.isEmpty) return;
+    if (_welcomeShownForMerchantId == merchant.id) return;
+
+    final merchantName = merchant.displayName?.isNotEmpty == true
+        ? merchant.displayName!
+        : merchant.name;
+
+    _welcomeShownForMerchantId = merchant.id;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _WelcomeGiftSheet(
+        merchantName: merchantName,
+        welcomeGift: welcomeGift,
+        subtitle: 'Merci de nous suivre ! Le commerçant vous offre :',
+      ),
+    );
+  }
+
+  /// After follow from the scan sheet: welcome gift only. Passage validation
+  /// stays a separate action (scan again while already following).
   Future<void> _afterScanFollowSuccess(
     BuildContext context,
     Merchant merchant,
     String userId,
   ) async {
-    final welcomeGift = merchant.welcomeGiftDescription?.trim() ?? '';
-    final merchantName = merchant.displayName?.isNotEmpty == true
-        ? merchant.displayName!
-        : merchant.name;
-
-    if (welcomeGift.isNotEmpty && _welcomeShownForMerchantId != merchant.id) {
-      _welcomeShownForMerchantId = merchant.id;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => _WelcomeGiftSheet(
-          merchantName: merchantName,
-          welcomeGift: welcomeGift,
-          subtitle: 'Merci de nous suivre ! Le commerçant vous offre :',
-        ),
-      );
-      if (!mounted || !context.mounted) return;
-    }
-
-    await _continueToFidelityFlowAfterFollow(context, merchant, userId);
-  }
-
-  /// Re-runs the vitrine scan logic now that the client follows, so the
-  /// flow lands on the merchant's specific fidélité action. No-op when the
-  /// merchant has no active loyalty programme.
-  Future<void> _continueToFidelityFlowAfterFollow(
-    BuildContext context,
-    Merchant merchant,
-    String userId,
-  ) async {
-    if (!_merchantLoyaltyActive(merchant)) return;
-
-    final auth = ref.read(authStateProvider);
-    final client = auth is Authenticated ? auth.user : null;
-    if (client == null) return;
-
-    final useCase = ref.read(processVitrineScanVisitProvider);
-    final result = await useCase(
-      client: client,
-      merchant: merchant,
-      isFollowing: true,
-      isFollowListReady: true,
-    );
+    await _showWelcomeGiftAfterFollow(context, merchant);
     if (!mounted || !context.mounted) return;
 
-    _applyScanVisitResult(
-      context: context,
-      merchant: merchant,
-      userId: userId,
-      result: result,
-    );
+    if (_merchantLoyaltyActive(merchant)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Commerce suivi. Scannez à nouveau pour valider votre passage.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   /// **Legacy.** No longer auto-opened by [_handleVitrineScanArrival] in
@@ -2108,9 +2300,8 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
   ///
   /// MVP funnel (post-NFC re-architecture):
   ///   * Guest → connect sheet ("Se connecter pour suivre", dismissible).
-  ///   * Non-follower → follow-first sheet ("Suivre et continuer" + helper)
-  ///     → [_afterScanFollowSuccess] shows the welcome gift, then continues
-  ///     to the merchant's fidélité flow (visit/validation).
+  ///   * Non-follower → follow coachmark / sheet. Follow ≠ passage: welcome
+  ///     gift only; scan again while following to validate.
   ///   * Follower + automatic loyalty → silent visit + celebration overlay.
   ///   * Follower + manual loyalty → `active_validations` session (live banner).
   ///   * Cooldown blocked → friendly info snackbar.
@@ -2187,11 +2378,8 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
         // the storefront via "Continuer sans compte".
         _showScanGuestConnectSheet(context, merchant);
       case ScanVisitNotFollowing():
-        // Logged-in non-follower → spotlight the real "Suivre" CTA with a
-        // coachmark ("Suivez pour valider votre passage"). Tapping it follows
-        // AND continues to the fidélité flow in one shot (no second scan),
-        // because [_handleFollowToggle] already chains _afterScanFollowSuccess
-        // → record passage (automatic) / open active_validation (manual).
+        // Logged-in non-follower → spotlight Suivre. Following does not
+        // validate a passage; a later scan while following does.
         // Falls back to the bottom sheet if the button isn't laid out yet.
         _showFollowPassageCoachmark(context, merchant, userId!);
       case ScanVisitFollowListNotReady():
@@ -2781,6 +2969,107 @@ class _AccueilTab extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
         ],
+
+        _ClientAssociationSection(merchantId: merchant.id),
+      ],
+    );
+  }
+}
+
+/// Association row on the client vitrine: opens the group page listing every
+/// shop of the association. Hidden unless the merchant is an approved member.
+class _ClientAssociationSection extends ConsumerWidget {
+  const _ClientAssociationSection({required this.merchantId});
+
+  final String merchantId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final membership =
+        ref.watch(publicAssociationForMerchantProvider(merchantId)).valueOrNull;
+    if (membership == null) return const SizedBox.shrink();
+    final association = membership.association;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        const _SectionLabel('Association de commerçants'),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Material(
+            color: StorefrontColors.primaryGold.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AssociationGroupPage(
+                    association: association,
+                    onOpenMerchant: (id) {
+                      Navigator.of(context).pop();
+                      ref.read(selectedStoreMerchantIdProvider.notifier).state =
+                          id;
+                    },
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: StorefrontColors.primaryGold
+                            .withValues(alpha: 0.12),
+                      ),
+                      child: const Icon(
+                        Icons.groups_rounded,
+                        color: StorefrontColors.primaryGold,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            association.name,
+                            style: GoogleFonts.outfit(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: StorefrontColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Voir les ${association.memberCount} commerces',
+                            style: GoogleFonts.outfit(
+                              fontSize: 11.5,
+                              color: StorefrontColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: StorefrontColors.primaryGold,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
       ],
     );
   }
@@ -2842,9 +3131,7 @@ class _InfoTile extends StatelessWidget {
                           ? StorefrontColors.primaryGold
                           : StorefrontColors.textPrimary,
                       height: 1.4,
-                      decoration:
-                          onTap != null ? TextDecoration.underline : null,
-                      decorationColor: StorefrontColors.primaryGold,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ],
@@ -3054,17 +3341,41 @@ class _HoraireTab extends StatelessWidget {
 }
 
 /// Actualité tab — merchant's photos + merchant's description text.
-/// Read-only: the client sees what the merchant has published.
-class _ActualiteTab extends StatelessWidget {
+/// Photos are read-only; the client can like them and each open counts a view.
+class _ActualiteTab extends ConsumerWidget {
   const _ActualiteTab({
+    required this.merchantId,
     required this.imageUrls,
     this.description,
   });
+  final String merchantId;
   final List<String> imageUrls;
   final String? description;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewerId = ref.watch(currentUserIdProvider);
+    final engagementKey = newsPhotoEngagementKey(
+      merchantId: merchantId,
+      imageUrls: imageUrls,
+      viewerId: viewerId,
+    );
+    // Watch cache version so optimistic likes rebuild tiles immediately.
+    ref.watch(newsPhotoEngagementCacheProvider);
+    final remote =
+        ref.watch(newsPhotoEngagementMapProvider(engagementKey)).valueOrNull ??
+            const <String, NewsPhotoEngagement>{};
+    final engagement = ref
+        .read(newsPhotoEngagementCacheProvider.notifier)
+        .overlay(
+          merchantId: merchantId,
+          viewerId: viewerId,
+          server: remote,
+        );
+
+    // Only signed-in clients (never the owner previewing) can like / be counted.
+    final canEngage = viewerId != null && viewerId != merchantId;
+
     return NewsSection(
       // Photos only — description lives in the Accueil tab
       content: null,
@@ -3072,6 +3383,31 @@ class _ActualiteTab extends StatelessWidget {
       showMedia: true,
       showDescription: false,
       showUploadButton: false,
+      engagementByUrl: engagement,
+      showEngagementStats: true,
+      engagementInteractive: canEngage,
+      onPhotoViewed: canEngage
+          ? (url) {
+              // Background only — do not await or invalidate (keeps likes snappy).
+              unawaited(ref.read(recordNewsPhotoViewProvider)(
+                merchantId: merchantId,
+                viewerId: viewerId,
+                imageUrl: url,
+              ));
+            }
+          : null,
+      onToggleLike: canEngage
+          ? (url) async {
+              // Instant cache + UI; Firestore write runs in the background.
+              return toggleNewsPhotoLikeOptimistic(
+                ref: ref,
+                merchantId: merchantId,
+                viewerId: viewerId,
+                imageUrl: url,
+                current: engagement[url],
+              );
+            }
+          : null,
     );
   }
 }
@@ -3113,6 +3449,49 @@ class _FollowersPill extends StatelessWidget {
   }
 }
 
+/// PMR accessibility pill under the follower count on the vitrine.
+class _MobilityAccessibilityPill extends StatelessWidget {
+  const _MobilityAccessibilityPill({required this.level});
+
+  final MobilityAccessibility level;
+
+  Color get _accent => switch (level) {
+        MobilityAccessibility.wheelchairAccessible => const Color(0xFF2E7D32),
+        MobilityAccessibility.assisted => const Color(0xFFE65100),
+        MobilityAccessibility.unspecified => const Color(0xFF757575),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _accent;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.accessible_rounded, size: 14, color: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              level.shortLabel,
+              style: GoogleFonts.outfit(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Storefront safety widgets — shared across the block + report flows.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3120,33 +3499,6 @@ class _FollowersPill extends StatelessWidget {
 /// Round dark button mirroring the back-arrow button on the opposite
 /// banner edge. The vertical 3-dot icon signals "more actions" without
 /// committing visual real-estate to either action label.
-class _StorefrontMoreMenuButton extends StatelessWidget {
-  const _StorefrontMoreMenuButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.25),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.more_vert_rounded,
-          color: Colors.white,
-          size: 20,
-        ),
-      ),
-    );
-  }
-}
-
 /// Bottom sheet listing the safety actions for a storefront. The labels
 /// adapt to whether the user has already blocked the merchant —
 /// "Bloquer" / "Débloquer" — so the sheet is always actionable.

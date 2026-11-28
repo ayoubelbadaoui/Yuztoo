@@ -167,6 +167,7 @@ extension _ClientListScreenUi on _ClientListScreenState {
   Widget _buildHeader(BuildContext context) {
     return YuztooTabHeader(
       title: YuztooTabHeader.gradientTitle('Vos clients'),
+      onBack: widget.onBack,
       actions: [
         YuztooHeaderAction(
           icon: Icons.person_outline_rounded,
@@ -782,6 +783,10 @@ extension _ClientListScreenUi on _ClientListScreenState {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AlertesSection(
+              merchantId: merchantId,
+              padding: const EdgeInsets.only(bottom: 20),
+            ),
+            RecentLikesSection(
               merchantId: merchantId,
               padding: const EdgeInsets.only(bottom: 20),
             ),

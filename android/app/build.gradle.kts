@@ -11,6 +11,7 @@ plugins {
 
 import java.util.Properties
 import java.io.FileInputStream
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
@@ -25,12 +26,8 @@ android {
     flavorDimensions += "env"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     signingConfigs {
@@ -74,6 +71,13 @@ android {
             }
         }
     }
+
+    // AGP lintVital crashes on firebase_core (NoSuchMethodError List.removeLast
+    // under the JDK used here). Skip release lint so APK/AAB builds can finish.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 // Play Store uploads must not use the debug keystore.
@@ -88,6 +92,22 @@ gradle.taskGraph.whenReady {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Same BoM as firebase_core (FirebaseSDKVersion in its gradle.properties);
+    // bump together when upgrading FlutterFire. NDK reporting captures native
+    // engine/plugin crashes (SIGSEGV) the Dart-side handlers can never see.
+    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+    implementation("com.google.firebase:firebase-crashlytics-ndk")
+    // Play Install Referrer — recovers merchantId after "scan QR → install".
+    implementation("com.android.installreferrer:installreferrer:2.2")
 }

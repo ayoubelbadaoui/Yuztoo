@@ -1,5 +1,8 @@
 part of 'client_home_screen.dart';
 
+/// Above this many carnet entries the search bar appears.
+const int _carnetSearchThreshold = 6;
+
 extension _ClientHomeScreenUi on ClientHomeScreen {
   Widget _buildHeader(
     BuildContext context, {
@@ -24,20 +27,17 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
 
   Widget _buildTagline(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Tous les commerces que tu aimes au même endroit',
-            style: GoogleFonts.outfit(
-              fontSize: 13,
-              color: MerchantColors.textGrey,
-              height: 1.45,
-            ),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Tous les commerces que tu aimes au même endroit',
+          style: GoogleFonts.outfit(
+            fontSize: 13,
+            color: MerchantColors.textGrey,
+            height: 1.45,
           ),
-          const SizedBox(height: 16),
-        ],
+        ),
       ),
     );
   }
@@ -49,17 +49,10 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
     Map<String, int> heartLevels, {
     List<String> followedIds = const [],
     String? ownMerchantId,
-    // The Yuztoo brand vignette is a merchant-only affordance (it lets a
-    // merchant viewing their own client carnet preview the Yuztoo
-    // storefront). Pure clients should never see it. The parent passes
-    // [hasLinkedMerchantAccountProvider] here, which combines the
-    // canonical roles flag with a real merchant-doc lookup.
-    bool showYuztooBrandTile = false,
   }) {
     if (merchants.isEmpty) {
       return _buildEmptyCarnet(
         context,
-        showYuztooBrandTile: showYuztooBrandTile,
         ownMerchantId: ownMerchantId,
       );
     }
@@ -69,10 +62,10 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
 
     return _CarnetList(
       merchants: merchants,
+      query: ref.watch(carnetSearchQueryProvider),
       heartLevels: heartLevels,
       followedSet: followedSet,
       ownMerchantId: ownMerchantId,
-      showYuztooBrandTile: showYuztooBrandTile,
       onMerchantTap: (id) {
         if (onStoreSelect != null) {
           onStoreSelect!(id);
@@ -251,7 +244,6 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
 
   Widget _buildEmptyCarnet(
     BuildContext context, {
-    bool showYuztooBrandTile = false,
     String? ownMerchantId,
   }) {
     return Padding(
@@ -325,10 +317,17 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
             ),
           ),
           const SizedBox(height: 16),
-          if (showYuztooBrandTile)
-            const _RestonsProchesTile(),
+          // Always pinned — every client sees Yuztoo Restons proches.
+          const _RestonsProchesTile(),
         ],
       ),
+    );
+  }
+
+  Widget _buildCarnetSearch(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
+      child: _CarnetSearchField(),
     );
   }
 
@@ -336,35 +335,38 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-        decoration: BoxDecoration(
-          color: MerchantColors.bgHeader,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: MerchantColors.gold
-                .withValues(alpha: MerchantColors.goldBorderAlpha),
+      child: Material(
+        color: MerchantColors.bgHeader,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: MerchantColors.gold
+                  .withValues(alpha: MerchantColors.goldBorderAlpha),
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _QuickAction(
-              icon: Icons.qr_code_rounded,
-              label: l10n.scan,
-              onTap: () => onNavigate('qr-scanner'),
-            ),
-            _QuickAction(
-              icon: Icons.star_border_rounded,
-              label: l10n.loyaltyLabel,
-              onTap: () => onNavigate('loyalty'),
-            ),
-            _QuickAction(
-              icon: Icons.local_offer_outlined,
-              label: l10n.offers,
-              onTap: () => onNavigate('notifications-promos'),
-            ),
-          ],
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _QuickAction(
+                icon: Icons.qr_code_rounded,
+                label: l10n.scan,
+                onTap: () => onNavigate('qr-scanner'),
+              ),
+              _QuickAction(
+                icon: Icons.star_border_rounded,
+                label: l10n.loyaltyLabel,
+                onTap: () => onNavigate('loyalty'),
+              ),
+              _QuickAction(
+                icon: Icons.local_offer_outlined,
+                label: l10n.offers,
+                onTap: () => onNavigate('notifications-promos'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -743,42 +745,124 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-/// Stateful carnet list with optional search bar (auto-shown when > 6 merchants)
-/// and reorder support.
+/// Pinned carnet search bar.
+///
+/// Keeps its own [TextEditingController] (so the cursor survives rebuilds of
+/// the feed) and publishes the text to [carnetSearchQueryProvider], which the
+/// carnet list reads to filter.
+class _CarnetSearchField extends ConsumerStatefulWidget {
+  const _CarnetSearchField();
+
+  @override
+  ConsumerState<_CarnetSearchField> createState() => _CarnetSearchFieldState();
+}
+
+class _CarnetSearchFieldState extends ConsumerState<_CarnetSearchField> {
+  late final TextEditingController _controller =
+      TextEditingController(text: ref.read(carnetSearchQueryProvider));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasQuery = ref.watch(carnetSearchQueryProvider).isNotEmpty;
+    return TextField(
+      controller: _controller,
+      onChanged: (v) =>
+          ref.read(carnetSearchQueryProvider.notifier).state = v.trim(),
+      style: GoogleFonts.outfit(
+        color: MerchantColors.textWhite,
+        fontSize: 14,
+      ),
+      cursorColor: MerchantColors.gold,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Rechercher un commerce…',
+        hintStyle: GoogleFonts.outfit(
+          color: MerchantColors.textGrey,
+          fontSize: 13,
+        ),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          color: MerchantColors.gold,
+          size: 20,
+        ),
+        suffixIcon: hasQuery
+            ? IconButton(
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: MerchantColors.textGrey,
+                  size: 18,
+                ),
+                onPressed: () {
+                  _controller.clear();
+                  ref.read(carnetSearchQueryProvider.notifier).state = '';
+                  FocusScope.of(context).unfocus();
+                },
+              )
+            : null,
+        filled: true,
+        fillColor: MerchantColors.inputFill,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide:
+              BorderSide(color: MerchantColors.gold.withValues(alpha: 0.2)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide:
+              BorderSide(color: MerchantColors.gold.withValues(alpha: 0.2)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: MerchantColors.gold),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stateful carnet list with reorder support. The search text comes from the
+/// pinned search bar above the scroll view, via [query].
 class _CarnetList extends StatefulWidget {
   const _CarnetList({
     required this.merchants,
     required this.heartLevels,
     required this.followedSet,
     required this.onMerchantTap,
+    this.query = '',
     this.ownMerchantId,
     this.onOrderChanged,
     this.onUnfollow,
-    this.showYuztooBrandTile = false,
   });
 
   final List<Merchant> merchants;
   final Map<String, int> heartLevels;
   final Set<String> followedSet;
   final void Function(String merchantId) onMerchantTap;
+
+  /// Current carnet search text (owned by the pinned search bar).
+  final String query;
   final String? ownMerchantId;
   final void Function(Map<String, int> sortIndexes)? onOrderChanged;
 
   /// Remove a followed merchant from the carnet (incl. offline shops).
   final Future<void> Function(Merchant merchant)? onUnfollow;
 
-  /// Whether the Yuztoo brand vignette ("Restons Proches") should be
-  /// rendered above « Mon commerce ». Reserved for users who also
-  /// hold a merchant account — pure clients never see it.
-  final bool showYuztooBrandTile;
-
   @override
   State<_CarnetList> createState() => _CarnetListState();
 }
 
 class _CarnetListState extends State<_CarnetList> {
-  String _query = '';
   late List<Merchant> _ordered;
+
+  String get _query => widget.query;
 
   @override
   void initState() {
@@ -805,7 +889,6 @@ class _CarnetListState extends State<_CarnetList> {
 
   @override
   Widget build(BuildContext context) {
-    final showSearch = widget.merchants.length > 6;
     final filtered = _filtered;
 
     // Production layout: followed (reorderable) → Restons Proches → Mon commerce last.
@@ -814,7 +897,6 @@ class _CarnetListState extends State<_CarnetList> {
       ownMerchantId: widget.ownMerchantId,
     );
     final ownMerchant = layout.ownMerchant;
-    final showRestonsProches = _query.isEmpty && widget.showYuztooBrandTile;
     final showOwnMerchant = ownMerchant != null && _query.isEmpty;
     final reorderableList = layout.followed;
     return Padding(
@@ -822,40 +904,6 @@ class _CarnetListState extends State<_CarnetList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (showSearch) ...[
-            TextField(
-              onChanged: (v) => setState(() => _query = v),
-              style: GoogleFonts.outfit(
-                  color: MerchantColors.textWhite, fontSize: 14),
-              cursorColor: MerchantColors.gold,
-              decoration: InputDecoration(
-                hintText: 'Rechercher un commerce…',
-                hintStyle: GoogleFonts.outfit(
-                    color: MerchantColors.textGrey, fontSize: 13),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: MerchantColors.gold, size: 20),
-                filled: true,
-                fillColor: MerchantColors.inputFill,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                      color: MerchantColors.gold.withValues(alpha: 0.2)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                      color: MerchantColors.gold.withValues(alpha: 0.2)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: MerchantColors.gold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
           if (reorderableList.isNotEmpty && _query.isEmpty) ...[
             Text(
               'Maintenir une vignette pour réorganiser · menu ⋮ pour ne plus suivre',
@@ -905,22 +953,32 @@ class _CarnetListState extends State<_CarnetList> {
                   enabled: _query.isEmpty && reorderableList.isNotEmpty,
                   child: _buildMerchantTile(
                     merchant,
-                    isLast: index == reorderableList.length - 1 &&
-                        !showRestonsProches &&
-                        !showOwnMerchant,
+                    // Restons proches (+ own shop) always follow the list.
+                    isLast: false,
                     isReorderable: true,
                   ),
                 );
               },
             ),
-          if (showRestonsProches) ...[
-            if (showSearch || reorderableList.isNotEmpty)
-              const SizedBox(height: 16),
-            const _RestonsProchesTile(),
-          ],
+          if (_query.isNotEmpty && filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'Aucun commerce de votre carnet ne correspond à « $_query ».',
+                style: GoogleFonts.outfit(
+                  fontSize: 13,
+                  color: MerchantColors.textGrey,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          // Gold Yuztoo tile — always pinned for every client / state.
+          if (reorderableList.isNotEmpty ||
+              (_query.isNotEmpty && filtered.isEmpty))
+            const SizedBox(height: 16),
+          const _RestonsProchesTile(),
           if (showOwnMerchant) ...[
-            if (showSearch || showRestonsProches || reorderableList.isNotEmpty)
-              const SizedBox(height: 16),
+            const SizedBox(height: 16),
             _buildMerchantTile(
               ownMerchant,
               isLast: true,
@@ -1145,7 +1203,7 @@ class _CarnetListState extends State<_CarnetList> {
 
 // ─── Yuztoo "Restons Proches" brand vignette ────────────────────────────────
 //
-// Shown for dual-profile merchants in the client carnet. Tap opens the
+// Always pinned in the client carnet (every account). Tap opens the
 // YuzToo contact page ([YuztooContactScreen]); the brand sheet is only a
 // fallback for projects without a YuzToo page.
 

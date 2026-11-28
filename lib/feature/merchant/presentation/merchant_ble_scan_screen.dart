@@ -19,6 +19,7 @@ import '../../../core/infrastructure/ble_proximity_notifier.dart';
 import '../../../core/infrastructure/ble_proximity_service.dart';
 import '../../../core/infrastructure/logger_service.dart';
 import '../../../core/shared/constants/merchant_colors.dart';
+import '../../../core/shared/widgets/back_button.dart';
 import '../../../core/shared/widgets/proximity_list_avatar.dart';
 import '../../../core/shared/widgets/snackbar.dart';
 import '../../loyalty/application/active_validation_providers.dart';
@@ -156,9 +157,13 @@ class _MerchantBleScanScreenState extends ConsumerState<MerchantBleScanScreen>
 
   bool _blePassageAllowed(Merchant m) => isAutomaticPassageAllowedForMerchant(m);
 
+  // Riverpod forbids `ref` inside dispose(), so the notifier is captured here.
+  late final BleProximityNotifier _bleNotifier;
+
   @override
   void initState() {
     super.initState();
+    _bleNotifier = ref.read(bleProximityProvider.notifier);
     _radarController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2000),
@@ -183,8 +188,7 @@ class _MerchantBleScanScreenState extends ConsumerState<MerchantBleScanScreen>
 
   @override
   void dispose() {
-    // Capture the notifier before super.dispose() — ref.read is unsafe after.
-    final bleNotifier = ref.read(bleProximityProvider.notifier);
+    final bleNotifier = _bleNotifier;
     _scanSub?.cancel();
     _scanSub = null;
     // Stop our scan/beacon first, then resume the shell scan. Doing these
@@ -820,7 +824,9 @@ class _MerchantBleScanScreenState extends ConsumerState<MerchantBleScanScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          const SizedBox(width: 44),
+          YBackButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
           const SizedBox(width: 16),
           Expanded(
             child: Text(

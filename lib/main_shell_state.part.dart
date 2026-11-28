@@ -41,6 +41,15 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// flow shipped from the signup screen.
   ScreenId _oauthCompletionReturnScreen = ScreenId.signup;
 
+  /// Where « retour » from signup goes: the screen the user opened it from
+  /// (welcome / merchant benefits / login link / guest browsing). It always
+  /// went to login, so welcome → « Créer un compte » → back landed on a
+  /// screen the user had never seen.
+  ScreenId _signupReturnScreen = ScreenId.login;
+
+  void _backFromSignup() =>
+      setState(() => _authScreen = _signupReturnScreen);
+
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _appLinkSubscription;
 
@@ -62,6 +71,11 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// Vitrine deep link received before auth / main shell is ready (cold start or login).
   String? _pendingVitrineMerchantId;
 
+  /// True when the storefront was opened via QR / NFC / App Link while the
+  /// user was still a guest. Back from that store returns to role selection
+  /// instead of dumping them into guest Découvrir with no clear exit.
+  bool _guestVitrineFromDeepLink = false;
+
   /// Persisted store of [_pendingVitrineMerchantId] so the deep-link
   /// survives a cold start that interrupts onboarding (the user kills
   /// the app while signing up, the merchantId would otherwise be lost
@@ -76,6 +90,11 @@ class _RootShellState extends ConsumerState<_RootShell>
 
   /// FCM message received via getInitialMessage() before the auth state resolved.
   RemoteMessage? _pendingInitialFcmMessage;
+
+  /// Push tapped while the user was in an onboarding wizard or an auth flow.
+  /// Opening it there would leave onboarding half done (notifications screen
+  /// over an unfinished profile); it is replayed once onboarding completes.
+  Map<String, dynamic>? _deferredFcmTapData;
 
   /// Manual passage validation push received before merchant shell / queue ready.
   String? _pendingPassageValidationClientUid;
@@ -251,15 +270,11 @@ class _RootShellState extends ConsumerState<_RootShell>
     NotificationService.instance.attachOverlay(Overlay.of(context));
   }
 
-  /// Requests notification permission on every cold-start, regardless of auth
-  /// state. Safe to call repeatedly — Android shows the dialog only when needed.
+  /// Foreground presentation setup. The permission itself is no longer
+  /// requested here (cold start, before signup, no context — iOS asks only
+  /// once): see [_maybeOfferNotifications] / NotificationPermissionPrompt.
   Future<void> _requestRuntimePermissions() async {
     try {
-      await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
       // iOS: play sound + update badge in foreground; suppress system banner
       // since the Flutter overlay (NotificationService) handles the visual.
       await FirebaseMessaging.instance
@@ -293,11 +308,49 @@ class _RootShellState extends ConsumerState<_RootShell>
     // empty or expired.
     await _restorePendingVitrineMerchantIdIfFresh();
 
+    // Deferred deep link: user scanned a QR, installed the app from the
+    // landing page, then opened Yuztoo for the first time. Android uses
+    // Play Install Referrer; iOS uses the clipboard filled by vitrine.html.
+    if (_pendingVitrineMerchantId == null) {
+      final deferred = await DeferredVitrineLink.consumeOnce();
+      if (deferred != null && deferred.isNotEmpty) {
+        _pendingVitrineMerchantId = deferred;
+        unawaited(_persistPendingVitrineMerchantId(deferred));
+      }
+    }
+
     try {
       final uri = await _appLinks.getInitialLink();
-      if (!mounted || uri == null) return;
-      _onAppLinkUri(uri);
-    } catch (_) {}
+      if (!mounted) return;
+      if (uri != null) {
+        _onAppLinkUri(uri);
+      } else if (_pendingVitrineMerchantId != null) {
+        // No live URI (typical after store install) — still try to open.
+        _tryConsumePendingVitrineLink();
+      }
+    } catch (_) {
+      if (_pendingVitrineMerchantId != null) {
+        _tryConsumePendingVitrineLink();
+      }
+    }
+
+    // Auth often still shows splash when the URI/deferred id arrives. Retry
+    // next frame (and once more shortly after) so QR / NFC / install-referrer
+    // land on the shop once roleSelection / home is ready.
+    _schedulePendingVitrineConsumeRetries();
+  }
+
+  void _schedulePendingVitrineConsumeRetries() {
+    void attempt() {
+      if (!mounted || _pendingVitrineMerchantId == null) return;
+      _tryConsumePendingVitrineLink();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      attempt();
+      Future<void>.delayed(const Duration(milliseconds: 400), attempt);
+      Future<void>.delayed(const Duration(milliseconds: 1200), attempt);
+    });
   }
 
   void _onAppLinkUri(Uri uri) {
@@ -309,6 +362,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     } else {
       _pendingVitrineMerchantId = merchantId;
       unawaited(_persistPendingVitrineMerchantId(merchantId));
+      _schedulePendingVitrineConsumeRetries();
     }
   }
 
@@ -352,26 +406,11 @@ class _RootShellState extends ConsumerState<_RootShell>
     } catch (_) {}
   }
 
-  bool _canApplyVitrineDeepLinkNow() {
-    final authState = ref.read(authControllerProvider);
-    if (authState is! Authenticated) return false;
-    final screen = _nestedScreen ?? _authScreen;
-    if (screen == null) return false;
-    const defer = <ScreenId>{
-      ScreenId.splash,
-      ScreenId.roleSelection,
-      ScreenId.login,
-      ScreenId.signup,
-      ScreenId.oauthCompletion,
-      ScreenId.otp,
-      ScreenId.clientOnboarding,
-      ScreenId.merchantOnboarding,
-      ScreenId.merchantSubcategorySelection,
-      ScreenId.merchantBenefits,
-      ScreenId.merchantProfileForm,
-    };
-    return !defer.contains(screen);
-  }
+  bool _canApplyVitrineDeepLinkNow() => canOpenShopLinkNow(
+        screen: _nestedScreen ?? _authScreen,
+        signedIn: ref.read(authControllerProvider) is Authenticated,
+      );
+
 
   /// Navigates to a merchant's storefront, optionally deep-linking into a
   /// specific promotion. When [promotionId] is non-null the storefront
@@ -383,7 +422,7 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// shell first — otherwise [ScreenId.storeProfile] would render on top of
   /// merchant bottom-nav / home, which is confusing and hides the promo context.
   void _openVitrineForMerchant(String merchantId, {String? promotionId}) {
-    if (!mounted) return;
+    if (!mounted || !VitrineQrConfig.isValidMerchantId(merchantId)) return;
     ref
         .read(store_profile_providers.selectedStoreMerchantIdProvider.notifier)
         .state = merchantId;
@@ -393,6 +432,23 @@ class _RootShellState extends ConsumerState<_RootShell>
             promotionId.isEmpty)
         ? null
         : promotionId;
+
+    final authState = ref.read(authControllerProvider);
+    if (authState is! Authenticated) {
+      // Guest / pre-login: show the shop immediately (same as a guest QR scan).
+      _guestVitrineFromDeepLink = true;
+      setState(() {
+        _role = null;
+        _authScreen = ScreenId.guestShell;
+        _activeTab = 'discovery';
+        _nestedStack
+          ..clear()
+          ..add(ScreenId.storeProfile);
+      });
+      return;
+    }
+
+    _guestVitrineFromDeepLink = false;
 
     final wasAlreadyClient = _role == UserRole.client;
     if (wasAlreadyClient) {
@@ -445,6 +501,10 @@ class _RootShellState extends ConsumerState<_RootShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(WakelockPlus.enable());
+
+      // Re-read PackageInfo + CRM force_update floor after returning from the
+      // store (or after ops flip the gate while the app was backgrounded).
+      force_update.refreshForceUpdateProviders(ref);
 
       // Refetch vitrine when returning to the app on the merchant storefront;
       // cached Riverpod/Firestore snapshots can otherwise show an outdated page.
@@ -525,6 +585,10 @@ class _RootShellState extends ConsumerState<_RootShell>
   ///     (`notification_id` scroll when present) — never the bare vitrine.
   void _handleFcmTap(Map<String, dynamic>? data) {
     if (!mounted) return;
+    if (mustDeferPushTap(_nestedScreen ?? _authScreen)) {
+      _deferredFcmTapData = data ?? const <String, dynamic>{};
+      return;
+    }
     if (data == null) {
       _openNotificationsScreen();
       return;
@@ -602,15 +666,67 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// Consumes any pending initial FCM message after the shell is ready.
   void _tryConsumePendingFcmMessage() {
     final msg = _pendingInitialFcmMessage;
-    if (msg == null) return;
+    final deferred = _deferredFcmTapData;
+    if (msg == null && deferred == null) return;
     _pendingInitialFcmMessage = null;
+    _deferredFcmTapData = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _handleFcmTap(msg.data);
+      if (!mounted) return;
+      // Still in a wizard: _handleFcmTap defers it again.
+      _handleFcmTap(msg?.data ?? (deferred!.isEmpty ? null : deferred));
     });
+  }
+
+  /// After an onboarding wizard completes: open what was waiting — the shop
+  /// whose QR brought the user here, then any push tapped meanwhile.
+  void _consumeWaitingLinksAfterOnboarding() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      _tryConsumePendingVitrineLink();
+      _tryConsumePendingFcmMessage();
+      // One permission at a time: the notification explanation first, then
+      // BLE (held back during onboarding, see _startBleOnly) whose iOS prompt
+      // would otherwise pop over the sheet.
+      await _maybeOfferNotifications();
+      if (mounted) unawaited(_startMerchantRealtimeServices());
+    });
+  }
+
+  /// Push « soft ask » (explanation sheet, then the system prompt) at a
+  /// meaningful moment: end of onboarding, or first arrival on home.
+  Future<void> _maybeOfferNotifications() async {
+    final auth = ref.read(authControllerProvider);
+    if (!mounted || auth is! Authenticated) return;
+    if (mustDeferPushTap(_nestedScreen ?? _authScreen)) return; // in a wizard
+    final uid = auth.user.id;
+    await NotificationPermissionPrompt.maybeOffer(
+      context,
+      forMerchant: _role == UserRole.merchant,
+      onGranted: () => ref.read(fcmTokenServiceProvider).registerToken(uid),
+    );
+  }
+
+  /// Signed-in user backing out of the first screen of a wizard: the only
+  /// way to leave is signing out (wrong account, changed their mind).
+  Future<void> _confirmLeaveOnboardingAndSignOut() async {
+    final auth = ref.read(authStateProvider);
+    final label = auth is Authenticated
+        ? (auth.user.email?.trim().isNotEmpty == true
+            ? auth.user.email
+            : auth.user.phoneNumber)
+        : null;
+    final leave = await confirmLeaveOnboarding(context, accountLabel: label);
+    if (!leave || !mounted) return;
+    await ref.read(authControllerProvider.notifier).signOut();
   }
 
   bool _hasReceivedFirstAuthState = false;
   bool _isNavigatingToHome = false; // Track when we're navigating to home
+
+  /// Uid the shell last finished routing for. Lets a same-user
+  /// `Authenticated` that follows a transient `AuthError` keep the current
+  /// screen instead of re-routing (which recreated onboarding at step 0).
+  String? _routedUid;
 
   /// Clears transient signup/onboarding draft data to avoid leaking values
   /// between different accounts after logout.
@@ -655,6 +771,18 @@ class _RootShellState extends ConsumerState<_RootShell>
     } catch (_) {}
   }
 
+  /// Categories without subcategories auto-skip the subcategory screen
+  /// forward, so going back there from Benefits bounced straight back to
+  /// Benefits. Return to the category picker instead.
+  void _backFromMerchantBenefits() {
+    final categoryId = ref.read(selectedMerchantCategoryIdProvider);
+    final hasSubcategories =
+        MerchantSubcategoryCatalog.forCategory(categoryId).isNotEmpty;
+    setState(() => _authScreen = hasSubcategories
+        ? ScreenId.merchantSubcategorySelection
+        : ScreenId.merchantOnboarding);
+  }
+
   /// Handle auth state changes and update navigation
   void _handleAuthStateChange(AuthState authState, {AuthState? previous}) {
     if (!mounted) return;
@@ -687,8 +815,9 @@ class _RootShellState extends ConsumerState<_RootShell>
       ScreenId.otp,
     };
     if (authState is Authenticated &&
-        previous is Authenticated &&
-        previous.user.id == authState.user.id &&
+        ((previous is Authenticated &&
+                previous.user.id == authState.user.id) ||
+            (previous is AuthError && _routedUid == authState.user.id)) &&
         _authScreen != null &&
         !preAuthScreens.contains(_authScreen) &&
         !_isNavigatingToHome) {
@@ -728,6 +857,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       _hasReceivedFirstAuthState = true;
 
       if (authState is Unauthenticated) {
+        _routedUid = null;
         // FCM token is cleared **before** Firebase sign-out (see [AuthController.signOut]
         // and pre-[signOutProvider] cleanup in [_handleAuthenticatedUser]).
         unawaited(_clearAuthTransientDrafts());
@@ -756,6 +886,9 @@ class _RootShellState extends ConsumerState<_RootShell>
             _role = null;
           });
           unawaited(_stopMerchantRealtimeServices());
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _tryConsumePendingVitrineLink();
+          });
         }
       } else if (authState is AuthError) {
         // Reset navigation flag
@@ -770,6 +903,9 @@ class _RootShellState extends ConsumerState<_RootShell>
             _nestedStack.clear();
           });
           unawaited(_clearAuthTransientDrafts());
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _tryConsumePendingVitrineLink();
+          });
         }
         // If we already have a concrete screen, don't navigate away
         // (prevents flicker). The error might be temporary.
@@ -838,14 +974,24 @@ class _RootShellState extends ConsumerState<_RootShell>
       final getUserRole = ref.read(getUserRoleProvider);
       UserRole? role;
 
+      // A read that timed out / threw tells us nothing about whether the
+      // profile exists. Track it so a slow network never signs the user out.
+      var networkInconclusive = false;
+
       // Retry to absorb eventual consistency right after signup/profile writes.
       for (int attempt = 0; attempt < roleAttempts; attempt++) {
         if (attempt > 0) {
           await Future.delayed(Duration(milliseconds: 150 * attempt));
         }
-        final roleResult =
-            await getUserRole.call(user.id).timeout(const Duration(seconds: 3));
-        role = roleResult.fold((_) => null, (r) => r);
+        try {
+          final roleResult = await getUserRole
+              .call(user.id)
+              .timeout(const Duration(seconds: 6));
+          role = roleResult.fold((_) => null, (r) => r);
+        } catch (_) {
+          networkInconclusive = true;
+          role = null;
+        }
         if (role != null) break;
       }
 
@@ -859,12 +1005,16 @@ class _RootShellState extends ConsumerState<_RootShell>
           if (attempt > 0) {
             await Future.delayed(Duration(milliseconds: 150 * attempt));
           }
-          final basicsResult = await ref
-              .read(getUserProfileBasicsProvider)
-              .call(user.id)
-              .timeout(const Duration(seconds: 3));
-          hasFirestoreProfile =
-              basicsResult.fold((_) => false, (b) => b != null);
+          try {
+            final basicsResult = await ref
+                .read(getUserProfileBasicsProvider)
+                .call(user.id)
+                .timeout(const Duration(seconds: 6));
+            hasFirestoreProfile =
+                basicsResult.fold((_) => false, (b) => b != null);
+          } catch (_) {
+            networkInconclusive = true;
+          }
           if (hasFirestoreProfile) break;
         }
 
@@ -884,7 +1034,9 @@ class _RootShellState extends ConsumerState<_RootShell>
           return;
         }
 
-        if (!hasFirestoreProfile) {
+        // Only sign out on a definitive "no profile". When reads merely timed
+        // out, fall through to the cached-role fallback below instead.
+        if (!hasFirestoreProfile && !networkInconclusive) {
           if (freshOAuthRole != null) {
             // Profile was just written — trust the intended role rather than
             // signing out while Firestore catches up.
@@ -939,10 +1091,14 @@ class _RootShellState extends ConsumerState<_RootShell>
         while (role == null && elapsed < maxExtraWaitMs && mounted) {
           await Future.delayed(const Duration(milliseconds: stepMs));
           elapsed += stepMs;
-          final roleResult = await getUserRole
-              .call(user.id)
-              .timeout(const Duration(seconds: 5));
-          role = roleResult.fold((_) => null, (r) => r);
+          try {
+            final roleResult = await getUserRole
+                .call(user.id)
+                .timeout(const Duration(seconds: 5));
+            role = roleResult.fold((_) => null, (r) => r);
+          } catch (_) {
+            // Slow network: keep waiting until maxExtraWaitMs.
+          }
         }
         role ??= freshOAuthRole;
       }
@@ -1012,6 +1168,7 @@ class _RootShellState extends ConsumerState<_RootShell>
           _activeTab = role == UserRole.client ? 'home' : 'storefront';
           _nestedStack.clear();
           _isNavigatingToHome = false; // Navigation complete
+          _routedUid = user.id;
         });
         unawaited(
           ref.read(roleCacheServiceProvider).saveLastSelectedRole(
@@ -1024,6 +1181,9 @@ class _RootShellState extends ConsumerState<_RootShell>
           if (!mounted) return;
           _tryConsumePendingVitrineLink();
           _tryConsumePendingFcmMessage();
+          // Returning users (e.g. after a reinstall) land here, not in
+          // onboarding: same contextual push offer.
+          unawaited(_maybeOfferNotifications());
         });
         unawaited(_startMerchantRealtimeServices());
       }
@@ -1173,6 +1333,12 @@ class _RootShellState extends ConsumerState<_RootShell>
   Future<void> _startBleOnly() async {
     final authState = ref.read(authControllerProvider);
     if (authState is! Authenticated) return;
+    // Not during signup / onboarding: starting BLE makes iOS show its one-time
+    // Bluetooth prompt over « Bienvenue », with no context — users deny it and
+    // in-store detection stays off for good. Started when onboarding ends.
+    if (kOnboardingAndAuthScreens.contains(_nestedScreen ?? _authScreen)) {
+      return;
+    }
     final notifier = ref.read(bleProximityProvider.notifier);
     _bleDetectionSub?.cancel();
     _bleDetectionSub = null;
@@ -1180,7 +1346,16 @@ class _RootShellState extends ConsumerState<_RootShell>
       _stopActiveValidationListener();
       await notifier.startAsClient(authState.user.id);
     } else if (_role == UserRole.merchant) {
-      _bleDetectionSub = notifier.detections.listen(_onClientDetected);
+      _bleDetectionSub = notifier.detections.listen(
+        _onClientDetected,
+        onError: (Object e, StackTrace st) {
+          LoggerService.logError(
+            'BLE detection stream error',
+            error: e,
+            stackTrace: st,
+          );
+        },
+      );
       await notifier.startAsMerchant();
     }
   }
@@ -1761,6 +1936,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       'scheduled-notifications': ScreenId.merchantScheduledNotifications,
       'gratification-config': ScreenId.merchantGratificationConfig,
       'storefront-links': ScreenId.merchantStorefrontLinks,
+      if (kMultiStoreEnabled) 'stores': ScreenId.merchantStores,
     };
 
     final target = map[screen];
@@ -1988,9 +2164,46 @@ class _RootShellState extends ConsumerState<_RootShell>
     if (_nestedStack.isNotEmpty) {
       setState(() {
         _nestedStack.removeLast();
+        if (_guestVitrineFromDeepLink &&
+            _nestedStack.isEmpty &&
+            _authScreen == ScreenId.guestShell) {
+          _guestVitrineFromDeepLink = false;
+          _authScreen = ScreenId.roleSelection;
+        }
       });
     } else {
       _handleBackToBase();
+    }
+  }
+
+  /// Whether left-edge swipe-back should be active for the current shell screen.
+  /// Mirrors cases where [_handleSystemBack] actually navigates.
+  bool get _canEdgeSwipeBack {
+    if (_nestedScreen != null) return true;
+    final screen = _authScreen;
+    if (screen == null) return false;
+    switch (screen) {
+      case ScreenId.login:
+      case ScreenId.signup:
+      case ScreenId.otp:
+      case ScreenId.merchantOnboarding:
+      case ScreenId.merchantSubcategorySelection:
+      case ScreenId.merchantBenefits:
+      case ScreenId.guestShell:
+      case ScreenId.qrScanner:
+        return true;
+      case ScreenId.splash:
+      case ScreenId.roleSelection:
+      case ScreenId.clientOnboarding:
+      case ScreenId.merchantProfileForm:
+      case ScreenId.clientHome:
+      case ScreenId.merchantStorefront:
+      case ScreenId.oauthCompletion:
+        // Onboarding wizards own their own step-back + edge swipe.
+        return false;
+      default:
+        // Non-root tab screens: system back jumps to home / storefront.
+        return true;
     }
   }
 
@@ -2015,7 +2228,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       return;
     }
     if (currentScreen == ScreenId.signup) {
-      setState(() => _authScreen = ScreenId.login);
+      _backFromSignup();
       return;
     }
     if (currentScreen == ScreenId.otp) {
@@ -2036,19 +2249,41 @@ class _RootShellState extends ConsumerState<_RootShell>
       return;
     }
     if (currentScreen == ScreenId.merchantBenefits) {
-      setState(() => _authScreen = ScreenId.merchantSubcategorySelection);
+      _backFromMerchantBenefits();
       return;
     }
     if (currentScreen == ScreenId.merchantProfileForm) {
-      // Merchant onboarding is mandatory: do not allow back-navigation bypass.
+      // Handled by MerchantOnboardingFlowScreen's own PopScope / edge swipe.
       return;
     }
     if (currentScreen == ScreenId.clientOnboarding) {
-      // Client profile onboarding is mandatory until completed.
+      // Handled by ClientOnboardingScreen's own PopScope / edge swipe.
       return;
     }
     // Role selection is the unauthenticated entry point – never go further back.
     if (currentScreen == ScreenId.roleSelection) return;
+
+    if (currentScreen == ScreenId.guestShell) {
+      setState(() {
+        _authScreen = ScreenId.roleSelection;
+        _nestedStack.clear();
+        _role = null;
+      });
+      return;
+    }
+
+    // Guest / unauthenticated QR scanner was opened from role selection.
+    if (currentScreen == ScreenId.qrScanner) {
+      final isAuthenticated = ref.read(authControllerProvider) is Authenticated;
+      if (!isAuthenticated) {
+        setState(() {
+          _authScreen = ScreenId.roleSelection;
+          _nestedStack.clear();
+          _role = null;
+        });
+        return;
+      }
+    }
 
     // 3) Merchant tab screens – go back to vitrine root unless already there.
     // Guard: only authenticated merchants may reach the storefront this way.
@@ -2188,7 +2423,8 @@ class _RootShellState extends ConsumerState<_RootShell>
             currentScreen == ScreenId.merchantDataPrivacy ||
             currentScreen == ScreenId.merchantProfileSummary ||
             currentScreen == ScreenId.merchantGratificationConfig ||
-            currentScreen == ScreenId.merchantStorefrontLinks;
+            currentScreen == ScreenId.merchantStorefrontLinks ||
+            currentScreen == ScreenId.merchantStores;
     final isMerchantClients = currentScreen == ScreenId.merchantClients;
     final isClientProfile = currentScreen == ScreenId.clientProfile;
     final isClientHome = currentScreen == ScreenId.clientHome;
@@ -2304,7 +2540,11 @@ class _RootShellState extends ConsumerState<_RootShell>
 
               // No bottom padding here – same as profile. Each screen adds its own scroll padding
               // so content stays above the nav. Avoids the visible square/band at the bottom.
-              final content = shellBody;
+              final content = EdgeSwipeBack(
+                enabled: _canEdgeSwipeBack,
+                onBack: () => _handleSystemBack(false),
+                child: shellBody,
+              );
 
               return Stack(
                 children: [
@@ -2375,6 +2615,7 @@ class _RootShellState extends ConsumerState<_RootShell>
             // Navigate directly to signup screen from role selection.
             setState(() {
               _role = role;
+              _signupReturnScreen = ScreenId.roleSelection;
               _authScreen = ScreenId.signup;
             });
             ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
@@ -2405,6 +2646,11 @@ class _RootShellState extends ConsumerState<_RootShell>
                 _activeTab = 'home';
                 _nestedStack.clear();
               });
+            } else if (ref.read(authStateProvider) is Authenticated) {
+              // Signed-in merchant who backed out of the wizard up to here:
+              // role selection would leave a live session on a pre-auth
+              // screen. Offer a clean sign-out instead.
+              unawaited(_confirmLeaveOnboardingAndSignOut());
             } else {
               setState(() => _authScreen = ScreenId.roleSelection);
             }
@@ -2420,8 +2666,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         );
       case ScreenId.merchantBenefits:
         return MerchantBenefitsScreen(
-          onBack: () => setState(
-              () => _authScreen = ScreenId.merchantSubcategorySelection),
+          onBack: _backFromMerchantBenefits,
           onNext: () {
             final isAuthenticated =
                 ref.read(authStateProvider) is Authenticated;
@@ -2434,6 +2679,7 @@ class _RootShellState extends ConsumerState<_RootShell>
               // New user arriving from the unauthenticated onboarding funnel.
               setState(() {
                 _role = UserRole.merchant;
+                _signupReturnScreen = ScreenId.merchantBenefits;
                 _authScreen = ScreenId.signup;
               });
               ref
@@ -2446,7 +2692,10 @@ class _RootShellState extends ConsumerState<_RootShell>
         return LoginScreen(
           role: _role ?? UserRole.client,
           onBack: _handleBackToRole,
-          onSignup: () => setState(() => _authScreen = ScreenId.signup),
+          onSignup: () => setState(() {
+            _signupReturnScreen = ScreenId.login;
+            _authScreen = ScreenId.signup;
+          }),
           onNavigateToOAuthCompletion: () {
             setState(() {
               _oauthCompletionReturnScreen = ScreenId.login;
@@ -2457,7 +2706,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       case ScreenId.signup:
         return SignupScreen(
           role: _role ?? UserRole.client,
-          onBack: () => setState(() => _authScreen = ScreenId.login),
+          onBack: _backFromSignup,
           onNavigateToOtp: (data) {
             setState(() {
               _verificationId = data.verificationId;
@@ -2512,6 +2761,7 @@ class _RootShellState extends ConsumerState<_RootShell>
               _authScreen = ScreenId.clientHome;
               _activeTab = 'home';
             });
+            _consumeWaitingLinksAfterOnboarding();
           },
         );
       case ScreenId.clientHome:
@@ -2553,6 +2803,7 @@ class _RootShellState extends ConsumerState<_RootShell>
             setState(() => _pushNestedScreen(ScreenId.storeProfile));
           },
           onSignUp: () => setState(() {
+            _signupReturnScreen = ScreenId.guestShell;
             _authScreen = ScreenId.signup;
             _nestedStack.clear();
           }),
@@ -2651,6 +2902,7 @@ class _RootShellState extends ConsumerState<_RootShell>
             // automatically — no need to scan again.
             final mid = ref
                 .read(store_profile_providers.selectedStoreMerchantIdProvider);
+            _guestVitrineFromDeepLink = false;
             setState(() {
               if (mid != null && mid.isNotEmpty) {
                 _pendingVitrineMerchantId = mid;
@@ -2663,6 +2915,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         );
       case ScreenId.notifications:
         return NotificationsScreen(
+          onBack: _handleBackToBase,
           onMerchantTap: (merchantId) {
             if (merchantId.isEmpty) {
               // Empty-state "Découvrir" button
@@ -2708,6 +2961,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         );
       case ScreenId.clientProfile:
         return ClientProfileScreen(
+          onBack: _handleBackToBase,
           isDualProfile: _isDualProfile,
           onCreateProAccount: () {
             // PersonalInformationScreen is pushed on the root navigator on top
@@ -2744,6 +2998,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       case ScreenId.merchantProfile:
         return MerchantSettingsScreen(
           onNavigate: _handleNavigate,
+          onBack: _handleBackToBase,
         );
       case ScreenId.merchantEFidelite:
         return EFideliteScreen(
@@ -2842,11 +3097,13 @@ class _RootShellState extends ConsumerState<_RootShell>
               _authScreen = ScreenId.merchantStorefront;
               _activeTab = 'storefront';
             });
+            _consumeWaitingLinksAfterOnboarding();
           },
         );
       case ScreenId.merchantRappels:
         return RappelsScreen(
           onNavigate: _handleNavigate,
+          onBack: _handleBackToBase,
         );
       case ScreenId.merchantNotificationsHub:
         return MerchantNotificationsHubScreen(
@@ -2873,6 +3130,20 @@ class _RootShellState extends ConsumerState<_RootShell>
       case ScreenId.merchantStorefrontLinks:
         return MerchantStorefrontLinksScreen(
           onBack: _handleBackFromNested,
+        );
+      case ScreenId.merchantStores:
+        if (!kMultiStoreEnabled) {
+          return const SizedBox.shrink();
+        }
+        return StoresScreen(
+          onBack: _handleBackFromNested,
+          onOpenVitrine: () {
+            setState(() {
+              _authScreen = ScreenId.merchantStorefront;
+              _nestedStack.clear();
+              _activeTab = 'storefront';
+            });
+          },
         );
     }
   }

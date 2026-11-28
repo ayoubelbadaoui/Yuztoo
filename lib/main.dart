@@ -11,6 +11,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'l10n/app_localizations.dart';
 
 import 'core/app_bootstrap.dart';
+import 'core/config/vitrine_qr_config.dart';
+import 'core/infrastructure/deferred_vitrine_link.dart';
 import 'feature/auth/core/application/auth_controller.dart';
 import 'feature/auth/core/application/client_profile_readiness_logic.dart';
 import 'feature/auth/core/application/providers.dart';
@@ -21,6 +23,10 @@ import 'feature/auth/core/domain/entities/auth_user.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'core/shared/widgets/bottom_nav.dart';
+import 'core/shared/widgets/edge_swipe_back.dart';
+import 'core/shared/widgets/leave_onboarding_dialog.dart';
+import 'core/navigation/onboarding_link_policy.dart';
+import 'core/shared/widgets/keyboard_dismiss_on_tap.dart';
 import 'feature/client_home/application/providers.dart';
 import 'feature/client_list/application/screens.dart';
 import 'feature/splash/application/screens.dart';
@@ -47,6 +53,9 @@ import 'feature/merchant_stats/application/screens.dart';
 import 'feature/merchant_onboarding/application/screens.dart';
 import 'feature/merchant_onboarding/application/onboarding_flow_provider.dart'
     as merchant_onboarding_providers;
+import 'feature/merchant_onboarding/application/providers.dart'
+    show selectedMerchantCategoryIdProvider;
+import 'feature/merchant_onboarding/presentation/widgets/subcategory/merchant_subcategory_catalog.dart';
 import 'feature/storefront/application/screens.dart';
 import 'feature/storefront/application/providers.dart' as storefront_providers;
 import 'feature/storefront/presentation/storefront_edit_profile_screen.dart';
@@ -54,6 +63,7 @@ import 'feature/storefront/application/profile_edit_state.dart';
 import 'feature/merchant/application/screens.dart';
 import 'feature/rappels/application/screens.dart';
 import 'feature/merchant_settings/application/screens.dart';
+import 'feature/organization/application/screens.dart';
 import 'feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart';
 import 'feature/merchant_partners/presentation/merchant_partners_screen.dart';
 import 'feature/e_fidelite/application/screens.dart';
@@ -62,11 +72,15 @@ import 'feature/merchant/application/providers.dart' as merchant_providers;
 import 'feature/merchant/domain/entities/merchant.dart';
 import 'feature/client_notification/application/providers.dart'
     as client_notification_providers;
+import 'feature/client_notification/application/notification_permission_prompt.dart';
 import 'feature/client_notification/infrastructure/fcm_token_service.dart';
 import 'feature/client_notification/infrastructure/notification_service.dart';
 import 'core/config/vitrine_qr_config.dart';
 import 'feature/yuztoo_contact/presentation/yuztoo_contact_screen.dart';
+import 'feature/force_update/application/providers.dart' as force_update;
+import 'feature/force_update/presentation/force_update_gate.dart';
 import 'core/infrastructure/ble_proximity_notifier.dart';
+import 'core/infrastructure/crash_guard.dart';
 import 'core/infrastructure/logger_service.dart';
 import 'feature/loyalty/application/active_validation_providers.dart';
 import 'feature/loyalty/domain/entities/active_validation_request.dart';
@@ -93,6 +107,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashGuard.install();
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   runApp(
     ProviderScope(
@@ -121,10 +136,13 @@ void main() {
 class YuztooApp extends StatelessWidget {
   const YuztooApp({super.key});
 
+  static final _crashlyticsObserver = CrashlyticsNavigatorObserver();
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorObservers: [_crashlyticsObserver],
       title: 'Yuztoo',
       theme: buildTheme(),
       // Product copy is French-first; ignore the device language so EN phones
@@ -132,6 +150,18 @@ class YuztooApp extends StatelessWidget {
       locale: const Locale('fr'),
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: AppLocalizations.localizationsDelegates,
+      // Tap outside any field → dismiss keyboard on every route / sheet.
+      builder: (context, child) {
+        return ForceUpdateGate(
+          child: KeyboardDismissOnTap(
+            // Kill Flutter's debug/fallback underlines on bare text styles.
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(decoration: TextDecoration.none),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        );
+      },
       home: const _RootShell(),
     );
   }

@@ -72,6 +72,17 @@ class ClientHomeScreen extends ConsumerWidget {
         body: Column(
           children: [
             _buildHeader(context, showMerchantSwitch: hasProAccount),
+            // Tagline + Scanner / Fidélité / Offres stay pinned under the
+            // header so clients always see the shortcuts while scrolling
+            // the carnet / promos below.
+            _buildTagline(context),
+            _buildQuickActions(context),
+            const SizedBox(height: 12),
+            // Search bar is pinned here (not inside the scrolling carnet) so
+            // it stays reachable once the client scrolls through a long list.
+            if ((feedAsync.valueOrNull?.merchants.length ?? 0) >
+                _carnetSearchThreshold)
+              _buildCarnetSearch(context),
             Expanded(
               child: YuztooPullRefresh(
                 onRefresh: () async {
@@ -90,7 +101,6 @@ class ClientHomeScreen extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      _buildTagline(context),
                       feedAsync.when(
                         data: (feed) => _buildBusinessCard(
                           context,
@@ -99,8 +109,6 @@ class ClientHomeScreen extends ConsumerWidget {
                           heartLevelsAsync.valueOrNull ?? const <String, int>{},
                           followedIds: feed.followedIds,
                           ownMerchantId: feed.ownMerchantId,
-                          showYuztooBrandTile: hasProAccount ||
-                              (feed.ownMerchantId?.isNotEmpty ?? false),
                         ),
                         loading: () => feedAsync.valueOrNull != null
                             ? _buildBusinessCard(
@@ -112,10 +120,6 @@ class ClientHomeScreen extends ConsumerWidget {
                                 followedIds: feedAsync.valueOrNull!.followedIds,
                                 ownMerchantId:
                                     feedAsync.valueOrNull!.ownMerchantId,
-                                showYuztooBrandTile: hasProAccount ||
-                                    (feedAsync.valueOrNull!.ownMerchantId
-                                            ?.isNotEmpty ??
-                                        false),
                               )
                             : _buildBusinessCardLoading(context),
                         error: (e, _) => feedAsync.valueOrNull != null
@@ -128,15 +132,9 @@ class ClientHomeScreen extends ConsumerWidget {
                                 followedIds: feedAsync.valueOrNull!.followedIds,
                                 ownMerchantId:
                                     feedAsync.valueOrNull!.ownMerchantId,
-                                showYuztooBrandTile: hasProAccount ||
-                                    (feedAsync.valueOrNull!.ownMerchantId
-                                            ?.isNotEmpty ??
-                                        false),
                               )
                             : _buildBusinessCardError(context, ref),
                       ),
-                      const SizedBox(height: 24),
-                      _buildQuickActions(context),
                       const SizedBox(height: 24),
                       // Welcome bons surface here as a separate, prominent
                       // section because they used to be buried in "Mes

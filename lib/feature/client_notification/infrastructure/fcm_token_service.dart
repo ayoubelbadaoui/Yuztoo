@@ -34,11 +34,11 @@ class FcmTokenService {
     try {
       final messaging = FirebaseMessaging.instance;
 
-      await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      // No permission prompt here: it fired on every login / routing pass,
+      // i.e. over signup and onboarding with no context. Permission is asked
+      // through NotificationPermissionPrompt (explanation first); the token
+      // is registered regardless (silent pushes need it, and it starts
+      // delivering visible ones as soon as the user allows them).
 
       // NOTE: setForegroundNotificationPresentationOptions is intentionally
       // NOT called here — main_shell_state._requestRuntimePermissions() already

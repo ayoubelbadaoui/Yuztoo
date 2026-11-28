@@ -26,7 +26,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       }
 
       // Canonical: `roles` map on `/users/{uid}`. Legacy `role` string is migration-only.
-      final roles = data['roles'] as Map<String, dynamic>?;
+      final roles = fsMap(data['roles']);
       if (roles != null) {
         if (roles['merchant'] == true) {
           return const Right<AuthFailure, UserRole?>(UserRole.merchant);
@@ -36,7 +36,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         }
       }
 
-      final legacyRole = data['role'] as String?;
+      final legacyRole = fsString(data['role']);
       if (legacyRole != null) {
         final normalized = legacyRole.toLowerCase();
         if (normalized == 'merchant') {
@@ -88,7 +88,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         return const Right<AuthFailure, String?>(null);
       }
 
-      final city = data['city'] as String?;
+      final city = fsString(data['city']);
       if (city == null || city.isEmpty) {
         return const Right<AuthFailure, String?>(null);
       }
@@ -135,13 +135,13 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         return const Right<AuthFailure, UserProfileBasics?>(null);
       }
 
-      final email = (data['email'] as String?)?.trim() ?? '';
-      final phone = (data['phone'] as String?)?.trim() ?? '';
-      final rawCity = (data['city'] as String?)?.trim() ?? '';
+      final email = (fsString(data['email']))?.trim() ?? '';
+      final phone = (fsString(data['phone']))?.trim() ?? '';
+      final rawCity = (fsString(data['city']))?.trim() ?? '';
       final city = CityInput.isPlaceholder(rawCity) ? '' : rawCity;
-      final firstName = (data['first_name'] as String?)?.trim();
-      final lastName = (data['last_name'] as String?)?.trim();
-      final dobRaw = data['date_of_birth'] as String?;
+      final firstName = (fsString(data['first_name']))?.trim();
+      final lastName = (fsString(data['last_name']))?.trim();
+      final dobRaw = fsString(data['date_of_birth']);
       DateTime? dateOfBirth;
       if (dobRaw != null && dobRaw.isNotEmpty) {
         dateOfBirth = DateTime.tryParse(dobRaw);
@@ -253,7 +253,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
             .toList();
         return Right<AuthFailure, List<String>>(list);
       }
-      final city = (data['city'] as String?)?.trim();
+      final city = (fsString(data['city']))?.trim();
       if (city != null && city.isNotEmpty) {
         return Right<AuthFailure, List<String>>([city]);
       }
@@ -284,9 +284,83 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
     }
   }
 
+  Future<Result<Map<String, FrenchCommune>>> getConnectedCitiesMetadata(
+    String uid,
+  ) async {
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (!doc.exists || doc.data() == null) {
+        return const Right<AuthFailure, Map<String, FrenchCommune>>({});
+      }
+      final raw = doc.data()!['cities_metadata'];
+      if (raw is! Map) {
+        // Legacy single city_metadata — map under primary city when present.
+        final single = doc.data()!['city_metadata'];
+        final city = (doc.data()!['city'] as String?)?.trim();
+        if (single is Map && city != null && city.isNotEmpty) {
+          final commune = FrenchCommune.fromFirestore(
+            Map<String, dynamic>.from(single),
+          );
+          if (commune.name.isNotEmpty || commune.epciCode != null) {
+            return Right<AuthFailure, Map<String, FrenchCommune>>({
+              city: commune.name.isNotEmpty
+                  ? commune
+                  : FrenchCommune(
+                      name: city,
+                      inseeCode: commune.inseeCode,
+                      postalCodes: commune.postalCodes,
+                      population: commune.population,
+                      departmentCode: commune.departmentCode,
+                      regionCode: commune.regionCode,
+                      epciCode: commune.epciCode,
+                      epciName: commune.epciName,
+                      longitude: commune.longitude,
+                      latitude: commune.latitude,
+                    ),
+            });
+          }
+        }
+        return const Right<AuthFailure, Map<String, FrenchCommune>>({});
+      }
+
+      final out = <String, FrenchCommune>{};
+      for (final entry in raw.entries) {
+        final key = entry.key?.toString().trim() ?? '';
+        if (key.isEmpty || entry.value is! Map) continue;
+        final commune = FrenchCommune.fromFirestore(
+          Map<String, dynamic>.from(entry.value as Map),
+        );
+        out[key] = commune.name.isNotEmpty
+            ? commune
+            : FrenchCommune(
+                name: key,
+                inseeCode: commune.inseeCode,
+                postalCodes: commune.postalCodes,
+                population: commune.population,
+                departmentCode: commune.departmentCode,
+                regionCode: commune.regionCode,
+                epciCode: commune.epciCode,
+                epciName: commune.epciName,
+                longitude: commune.longitude,
+                latitude: commune.latitude,
+              );
+      }
+      return Right<AuthFailure, Map<String, FrenchCommune>>(out);
+    } catch (e, st) {
+      LoggerService.logError(
+        'Error getting connected cities metadata',
+        error: e,
+        stackTrace: st,
+        context: {'uid': uid},
+      );
+      return const Right<AuthFailure, Map<String, FrenchCommune>>({});
+    }
+  }
+
   Future<Result<Unit>> setConnectedCities({
     required String uid,
     required List<String> cities,
+    Map<String, FrenchCommune>? citiesMetadata,
   }) async {
     try {
       final userRef = _firestore.collection('users').doc(uid);
@@ -311,6 +385,27 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         final primary = CityInput.forFirestore(trimmed.first);
         if (primary != null) {
           updateData['city'] = primary;
+        }
+      }
+      if (citiesMetadata != null) {
+        final metaMap = <String, dynamic>{};
+        for (final name in trimmed) {
+          FrenchCommune? commune = citiesMetadata[name];
+          if (commune == null) {
+            for (final entry in citiesMetadata.entries) {
+              if (entry.key.trim().toLowerCase() == name.toLowerCase()) {
+                commune = entry.value;
+                break;
+              }
+            }
+          }
+          if (commune == null) continue;
+          metaMap[name] = commune.toFirestore();
+        }
+        updateData['cities_metadata'] = metaMap;
+        final primaryMeta = metaMap[trimmed.isNotEmpty ? trimmed.first : ''];
+        if (primaryMeta is Map) {
+          updateData['city_metadata'] = primaryMeta;
         }
       }
       mergeUserPatchForFirestoreRules(existing, updateData);
@@ -363,7 +458,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         return const Right<AuthFailure, Map<String, bool>?>(null);
       }
 
-      final roles = data['roles'] as Map<String, dynamic>?;
+      final roles = fsMap(data['roles']);
       if (roles != null) {
         // Convert to Map<String, bool>
         final rolesMap = <String, bool>{
@@ -375,7 +470,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       }
 
       // Fallback for legacy schema using a single "role" string
-      final legacyRole = data['role'] as String?;
+      final legacyRole = fsString(data['role']);
       if (legacyRole != null) {
         final normalized = legacyRole.toLowerCase();
         final rolesMap = <String, bool>{
@@ -426,9 +521,9 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         return const Right<AuthFailure, bool?>(null);
       }
 
-      final roles = data['roles'] as Map<String, dynamic>?;
-      final primaryRole = (data['primary_role'] as String?)?.toLowerCase();
-      final legacyRole = (data['role'] as String?)?.toLowerCase();
+      final roles = fsMap(data['roles']);
+      final primaryRole = (fsString(data['primary_role']))?.toLowerCase();
+      final legacyRole = (fsString(data['role']))?.toLowerCase();
       final isMerchant = (roles != null && roles['merchant'] == true) ||
           primaryRole == 'merchant' ||
           legacyRole == 'merchant';
@@ -438,9 +533,9 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       }
 
       // Canonical onboarding gate: users/{uid}.onboarding.merchant
-      final onboarding = data['onboarding'] as Map<String, dynamic>?;
+      final onboarding = fsMap(data['onboarding']);
       final onboardingValue =
-          (onboarding?['merchant'] as String?)?.trim().toLowerCase();
+          (fsString(onboarding?['merchant']))?.trim().toLowerCase();
       final onboardingCompleted = onboardingValue == 'completed';
       return Right<AuthFailure, bool?>(onboardingCompleted);
     } catch (e, st) {
@@ -482,9 +577,9 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         return const Right<AuthFailure, bool?>(false);
       }
 
-      final roles = data['roles'] as Map<String, dynamic>?;
-      final primaryRole = (data['primary_role'] as String?)?.toLowerCase();
-      final legacyRole = (data['role'] as String?)?.toLowerCase();
+      final roles = fsMap(data['roles']);
+      final primaryRole = (fsString(data['primary_role']))?.toLowerCase();
+      final legacyRole = (fsString(data['role']))?.toLowerCase();
       final isClient = (roles != null && roles['client'] == true) ||
           primaryRole == 'client' ||
           legacyRole == 'client';
@@ -492,12 +587,12 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         return const Right<AuthFailure, bool?>(null);
       }
 
-      final onboarding = data['onboarding'] as Map<String, dynamic>?;
+      final onboarding = fsMap(data['onboarding']);
       // Legacy: no `onboarding` object at all → old accounts; don't force onboarding.
       if (onboarding == null) {
         return const Right<AuthFailure, bool?>(true);
       }
-      final clientRaw = (onboarding['client'] as String?)?.trim().toLowerCase();
+      final clientRaw = (fsString(onboarding['client']))?.trim().toLowerCase();
       // `onboarding` exists but `client` missing/empty → new signup partial write or pending.
       if (clientRaw == null || clientRaw.isEmpty) {
         return const Right<AuthFailure, bool?>(false);
@@ -567,27 +662,25 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         );
       }
 
-      final roles = data['roles'] as Map<String, dynamic>?;
+      final roles = fsMap(data['roles']);
       final hasClientRole = roles?['client'] == true;
 
-      final onboarding = data['onboarding'] as Map<String, dynamic>?;
-      final clientRaw =
-          (onboarding?['client'] as String?)?.trim().toLowerCase();
-      final onboardingCompleted = onboarding == null
-          ? hasClientRole
-          : (clientRaw == 'completed');
+      final onboarding = fsMap(data['onboarding']);
+      final clientRaw = (fsString(onboarding?['client']))?.trim().toLowerCase();
+      final onboardingCompleted =
+          onboarding == null ? hasClientRole : (clientRaw == 'completed');
 
-      final firstName = (data['first_name'] as String?)?.trim();
-      final lastName = (data['last_name'] as String?)?.trim();
-      final dobRaw = data['date_of_birth'] as String?;
+      final firstName = (fsString(data['first_name']))?.trim();
+      final lastName = (fsString(data['last_name']))?.trim();
+      final dobRaw = fsString(data['date_of_birth']);
       DateTime? dateOfBirth;
       if (dobRaw != null && dobRaw.isNotEmpty) {
         dateOfBirth = DateTime.tryParse(dobRaw);
       }
-      final rawCity = (data['city'] as String?)?.trim() ?? '';
+      final rawCity = (fsString(data['city']))?.trim() ?? '';
       final city = CityInput.isPlaceholder(rawCity) ? '' : rawCity;
-      final photoUrl = (data['photoUrl'] as String?)?.trim();
-      final displayName = (data['displayName'] as String?)?.trim();
+      final photoUrl = (fsString(data['photoUrl']))?.trim();
+      final displayName = (fsString(data['displayName']))?.trim();
 
       final missing = computeMissingClientProfileFields(
         firstName: firstName,
@@ -631,6 +724,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
     required String uid,
     required String displayName,
     String? city,
+    FrenchCommune? commune,
     String? photoUrl,
     String? firstName,
     String? lastName,
@@ -652,16 +746,26 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       // a minimal valid document now so onboarding can still complete.
       if (!snap.exists) {
         // ignore: avoid_print
-        print('[completeClientProfile] user doc missing for uid=$uid — creating minimal doc');
+        print(
+            '[completeClientProfile] user doc missing for uid=$uid — creating minimal doc');
         final authUser = FirebaseAuth.instance.currentUser;
         final minimalDoc = <String, dynamic>{
           'uid': uid,
           'email': authUser?.email ?? '',
           'phone': authUser?.phoneNumber ?? '',
-          'roles': <String, bool>{'client': true, 'merchant': false, 'provider': false},
+          'roles': <String, bool>{
+            'client': true,
+            'merchant': false,
+            'provider': false
+          },
           'primary_role': 'client',
           'merchant_id': null,
-          'onboarding': <String, String>{'merchant': 'completed', 'client': 'not_started'},
+          // Client-only bootstrap: never pre-mark merchant onboarding done
+          // or a later dual-profile upgrade skips the merchant wizard.
+          'onboarding': <String, String>{
+            'merchant': 'not_started',
+            'client': 'not_started',
+          },
           'status': 'active',
           'created_at': FieldValue.serverTimestamp(),
           'updated_at': FieldValue.serverTimestamp(),
@@ -669,7 +773,8 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
           'force_merchant_next_login': false,
         };
         await userRef.set(minimalDoc, SetOptions(merge: false));
-        LoggerService.logInfo('completeClientProfile: created missing user doc', context: {'uid': uid});
+        LoggerService.logInfo('completeClientProfile: created missing user doc',
+            context: {'uid': uid});
       }
 
       final freshSnap = snap.exists ? snap : await userRef.get();
@@ -687,7 +792,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       //      `update({'onboarding': {...}})` would have replaced the whole
       //      nested map silently.
       final mergedOnboarding = Map<String, dynamic>.from(
-        (data?['onboarding'] as Map<String, dynamic>?) ?? {},
+        (fsMap(data?['onboarding'])) ?? {},
       );
       mergedOnboarding['client'] = 'completed';
       mergedOnboarding.putIfAbsent('merchant', () => 'not_started');
@@ -700,10 +805,13 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       if (photoUrl != null && photoUrl.trim().isNotEmpty) {
         update['photoUrl'] = photoUrl.trim();
       }
-      final trimmedCity = CityInput.forFirestore(city ?? '');
-      if (trimmedCity != null) {
-        update['city'] = trimmedCity;
-      }
+      // Also updates `cities` / `cities_metadata` when the account already
+      // has a list (dual profile) — Découvrir reads that list first.
+      update.addAll(clientOnboardingCityPatch(
+        existingUserData: data,
+        city: city,
+        commune: commune,
+      ));
       if (firstName != null && firstName.trim().isNotEmpty) {
         update['first_name'] = firstName.trim();
       }
@@ -780,9 +888,10 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
         // Build displayName: use incoming lastName if provided, else fall back
         // to whatever is already in Firestore so we never drop the last name
         // just because only firstName was passed.
-        final existingLn = (existing['last_name'] as String? ?? '').trim();
+        final existingLn = (fsString(existing['last_name']) ?? '').trim();
         final effectiveLn = ln.isNotEmpty ? ln : existingLn;
-        update['displayName'] = effectiveLn.isNotEmpty ? '$fn $effectiveLn' : fn;
+        update['displayName'] =
+            effectiveLn.isNotEmpty ? '$fn $effectiveLn' : fn;
       }
 
       if (ln.isNotEmpty) {
@@ -822,8 +931,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       if (e is FirebaseException && e.code == 'permission-denied') {
         return const Left<AuthFailure, Unit>(
           AuthUnexpectedFailure(
-            message:
-                'Modification refusée. Reconnectez-vous et réessayez.',
+            message: 'Modification refusée. Reconnectez-vous et réessayez.',
           ),
         );
       }

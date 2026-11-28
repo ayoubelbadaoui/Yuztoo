@@ -5,8 +5,11 @@ import 'dart:typed_data';
 import 'package:ble_peripheral/ble_peripheral.dart' as peripheral;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/vitrine_qr_config.dart';
 import 'logger_service.dart';
+import 'permission_request_queue.dart';
 
 /// Carries information about a client device discovered via BLE scan.
 /// The [clientId] is read from the GATT characteristic after connecting;
@@ -60,6 +63,24 @@ class BleProximityService {
   /// 128-bit service UUID reserved for Yuztoo BLE proximity sessions.
   static const String serviceUuid = '12340000-1234-1000-8000-00805f9b34fb';
 
+  /// Set once client advertising succeeded on iOS (user accepted Bluetooth).
+  static const String _iosBleConsentedKey = 'ble_ios_client_consented';
+
+  /// iOS: creating the peripheral manager shows the Bluetooth prompt, and
+  /// there is no prompt-free way to check consent first. The automatic
+  /// background start (app shell, right after onboarding) uses this to stay
+  /// off until advertising has succeeded once from the passage-validation
+  /// screen. Always true on Android (permissions are checked without prompt).
+  static Future<bool> mayAutoStartClientBroadcast() async {
+    if (!Platform.isIOS) return true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_iosBleConsentedKey) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Characteristic that holds the client's Firebase UID (UTF-8 encoded).
   static const String clientIdCharUuid =
       '12340001-1234-1000-8000-00805f9b34fb';
@@ -79,6 +100,10 @@ class BleProximityService {
       '12340012-1234-1000-8000-00805f9b34fb';
 
   static void Function(String clientUid)? _merchantBeaconWriteHandler;
+
+  /// Any nearby device can write or advertise arbitrary bytes; only values
+  /// shaped like a Firebase uid / document id may reach Firestore paths.
+  static bool _isValidDocId(String id) => VitrineQrConfig.isValidMerchantId(id);
 
   // ─── Client (Peripheral) ───────────────────────────────────────────────────
 
@@ -107,12 +132,19 @@ class BleProximityService {
   }) async {
     if (!Platform.isAndroid) return true;
     final Map<Permission, PermissionStatus> statuses;
-    if (prompt) {
-      statuses = await _androidPeripheralPermissions.request();
-    } else {
-      statuses = {
-        for (final p in _androidPeripheralPermissions) p: await p.status,
-      };
+    try {
+      if (prompt) {
+        statuses = await PermissionRequestQueue.run(
+          _androidPeripheralPermissions.request,
+        );
+      } else {
+        statuses = {
+          for (final p in _androidPeripheralPermissions) p: await p.status,
+        };
+      }
+    } catch (e, st) {
+      _logPeripheralFailure('BLE $caller — permission request threw', e, st);
+      return false;
     }
     final granted = statuses.values.every((s) => s.isGranted);
     LoggerService.logInfo(
@@ -216,6 +248,12 @@ class BleProximityService {
         'BLE startClientBroadcast — advertising started',
         context: <String, Object?>{'clientId': clientId},
       );
+      if (Platform.isIOS) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool(_iosBleConsentedKey, true);
+        } catch (_) {}
+      }
       return true;
     } catch (e, st) {
       _logPeripheralFailure('BLE startClientBroadcast — failed', e, st);
@@ -291,7 +329,7 @@ class BleProximityService {
             // touch Flutter widgets synchronously (iOS hard-crash risk).
             final trimmed = uid.trim();
             final handler = _merchantBeaconWriteHandler;
-            if (handler != null) {
+            if (handler != null && _isValidDocId(trimmed)) {
               Future<void>.microtask(() {
                 try {
                   handler(trimmed);
@@ -505,8 +543,19 @@ class BleProximityService {
   }
 
   static Future<MerchantPermissionStatus> _androidBluetoothStatus() async {
-    final scan = await Permission.bluetoothScan.status;
-    final connect = await Permission.bluetoothConnect.status;
+    final PermissionStatus scan;
+    final PermissionStatus connect;
+    try {
+      scan = await Permission.bluetoothScan.status;
+      connect = await Permission.bluetoothConnect.status;
+    } catch (e, st) {
+      LoggerService.logError(
+        'BLE merchantPermissionStatus (Android) — status read threw',
+        error: e,
+        stackTrace: st,
+      );
+      return MerchantPermissionStatus.denied;
+    }
     final MerchantPermissionStatus mapped;
     if (scan.isGranted && connect.isGranted) {
       mapped = MerchantPermissionStatus.granted;
@@ -598,10 +647,22 @@ class BleProximityService {
 
   static Future<bool> _androidRequestBluetooth() async {
     LoggerService.logInfo('BLE requestMerchantPermissions (Android) — start');
-    final statuses = await [
-      Permission.bluetoothScan,
-      Permission.bluetoothConnect,
-    ].request();
+    final Map<Permission, PermissionStatus> statuses;
+    try {
+      statuses = await PermissionRequestQueue.run(
+        [
+          Permission.bluetoothScan,
+          Permission.bluetoothConnect,
+        ].request,
+      );
+    } catch (e, st) {
+      LoggerService.logError(
+        'BLE requestMerchantPermissions (Android) — request threw',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    }
     final granted = statuses.values.every((s) => s.isGranted);
     LoggerService.logInfo(
       'BLE requestMerchantPermissions (Android) — result',
@@ -632,7 +693,16 @@ class BleProximityService {
   static Stream<List<BluetoothDevice>> startMerchantScan() async* {
     final ok = await requestMerchantPermissions();
     if (!ok) return;
-    FlutterBluePlus.startScan(withServices: [Guid(serviceUuid)]);
+    try {
+      await FlutterBluePlus.startScan(withServices: [Guid(serviceUuid)]);
+    } catch (e, st) {
+      LoggerService.logError(
+        'BLE startMerchantScan — startScan threw',
+        error: e,
+        stackTrace: st,
+      );
+      return;
+    }
     final seen = <DeviceIdentifier>{};
     yield* FlutterBluePlus.scanResults.map((results) {
       final out = <BluetoothDevice>[];
@@ -682,7 +752,7 @@ class BleProximityService {
       final bytes = await merchantIdChar.read();
       await device.disconnect();
       final result = String.fromCharCodes(bytes).trim();
-      return result.isEmpty ? null : result;
+      return _isValidDocId(result) ? result : null;
     } catch (e, st) {
       LoggerService.logError(
         'BLE readMerchantIdFromBeacon — failed',
@@ -734,7 +804,8 @@ class BleProximityService {
       }
       final bytes = await char.read();
       await device.disconnect();
-      final result = String.fromCharCodes(bytes);
+      final result = String.fromCharCodes(bytes).trim();
+      if (!_isValidDocId(result)) return null;
       LoggerService.logInfo(
         'BLE readClientId — success',
         context: <String, Object?>{

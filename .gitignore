@@ -1,5 +1,6 @@
 # Firebase tooling (optional; npm install in tools/firebase)
 tools/firebase/node_modules/
+test/firebase-rules/node_modules/
 
 # Firebase CLI deploy cache
 .firebase/
@@ -56,6 +57,9 @@ app.*.map.json
 
 # Local dev scripts
 send-test-notification.js
+
+# Hosted APK build artifact (large; deployed from public/ but not committed)
+public/downloads/*.apk
 
 # Android release signing (never commit secrets)
 android/key.properties
