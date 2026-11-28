@@ -52,7 +52,35 @@ which runs locally but is not in the repository.
 
 ## Integration runs
 
-PENDING
+Device: Samsung SM-A175F (`RFGL71J08NB`), USB, `--flavor dev` (separate
+"Yuztoo Dev" app; the installed prod app was not replaced). The Android
+emulator was not used: the host could not run it.
+
+| Entry point | Compile + install | Runtime |
+|---|---|---|
+| `flutter test integration_test/app_smoke_test.dart -d RFGL71J08NB --flavor dev` | OK | exit 0, 1/1 passed |
+| `flutter test integration_test/onboarding_flow_test.dart -d RFGL71J08NB --flavor dev` | OK | exit 1, 1 passed (merchant), 4 failed (client) |
+
+Compile-level verification of both entry points and the driver is done (they
+build, install and start on a real device). The onboarding runtime failures
+are test-content / app-behaviour issues, handed off to the onboarding owner
+(W07), not toolchain defects:
+
+1. **Cases 2–4 — test isolation.** `Found 0 widgets with text "Commencer"` in
+   `fillNameStep` (line 94). The test never clears SharedPreferences, and
+   `ClientOnboardingDraftStore` keeps one draft per account (`it-client`), so
+   after case 1 advances, later cases resume mid-flow instead of at the start.
+   The draft also persists on the device between runs. Fix: reset the draft /
+   prefs in `setUp` (owner W07).
+2. **Case 1 — CTA after choosing a city.** At line 138, 400 ms after picking
+   Héricourt, `Found 0 widgets with text "Suivant"` ("city chosen → CTA must
+   read « Suivant » immediately"). The CTA is
+   `hasCity ? 'Suivant' : 'Passer cette étape'`
+   (`client_onboarding_screen.part.dart:496`). Either the regression this test
+   guards against is back, or 400 ms is too short on this phone. Not
+   diagnosed further here (owner W07).
+
+Raw logs were kept in the session scratchpad, not in the repository.
 
 ## Residuals and handoffs
 
