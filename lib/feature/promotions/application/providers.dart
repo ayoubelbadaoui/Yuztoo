@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/infrastructure/firebase_providers.dart';
-import '../../auth/core/application/providers.dart' as auth_providers;
 import '../../auth/core/application/state/auth_state.dart';
+import '../../client_notification/application/providers.dart'
+    show notifyFollowersOfPromotionProvider;
 import '../../merchant/application/providers.dart' as merchant_providers;
 import '../domain/entities/promotion.dart';
 import '../domain/entities/promotion_engagement.dart';
@@ -13,6 +14,7 @@ import 'use_cases/create_promotion.dart';
 import 'use_cases/delete_promotion.dart';
 import 'use_cases/list_promotions_by_merchant.dart';
 import 'use_cases/record_promo_views.dart';
+import 'use_cases/set_promotion_online.dart';
 import 'use_cases/update_promotion.dart';
 
 export '../../auth/core/application/providers.dart' show authStateProvider;
@@ -38,6 +40,29 @@ final updatePromotionProvider = Provider<UpdatePromotion>((ref) {
 final deletePromotionProvider = Provider<DeletePromotion>((ref) {
   final repo = ref.watch(promotionRepositoryProvider);
   return DeletePromotion(repo);
+});
+
+/// Toggle workflow: publish/unpublish, then notify followers when it goes
+/// online. Lives in the provider container, not the screen, so a merchant
+/// leaving the screen mid-publish does not drop the notification.
+final setPromotionOnlineProvider = Provider<SetPromotionOnline>((ref) {
+  return SetPromotionOnline(
+    updatePromotion: ref.watch(updatePromotionProvider),
+    notifyFollowers: ref.watch(notifyFollowersOfPromotionProvider),
+    resolvePublisher: () async {
+      // Keep the auto-dispose merchant provider alive for the whole read.
+      final sub = ref.listen(
+        merchant_providers.currentMerchantForOwnerProvider.future,
+        (_, __) {},
+      );
+      try {
+        final merchant = await sub.read();
+        return merchant == null ? null : (id: merchant.id, name: merchant.name);
+      } finally {
+        sub.close();
+      }
+    },
+  );
 });
 
 final recordPromoViewsProvider = Provider<RecordPromoViews>((ref) {

@@ -1,6 +1,4 @@
-import '../../../../core/domain/core/either.dart';
 import '../../../../core/domain/core/failure.dart';
-import '../../../../core/domain/core/result.dart';
 import '../../../../core/infrastructure/logger_service.dart';
 import '../../../followed_merchants/domain/repositories/followed_merchants_repository.dart';
 import '../../../loyalty/domain/repositories/client_loyalty_repository.dart';
@@ -8,6 +6,7 @@ import '../../../promotions/domain/entities/promotion.dart';
 import '../../domain/entities/client_notification.dart';
 import '../../domain/promotion_segment_matching.dart';
 import '../../domain/repositories/client_notification_repository.dart';
+import '../promotion_delivery.dart';
 
 /// Creates an in-app [ClientNotification] for every eligible follower of
 /// [merchantId] and queues a push for each.
@@ -26,6 +25,14 @@ import '../../domain/repositories/client_notification_repository.dart';
 /// Segment lookup mirrors [SendMerchantNotification]: followers without a
 /// loyalty row are treated as `'nouveau'`; an empty segment map does not
 /// widen the audience to all followers.
+///
+/// Returns a [PromotionDelivery] that separates a failed follower lookup
+/// (nothing written) from a genuinely empty audience, and a fully recorded
+/// fan-out from a partial one. Nothing is retried automatically.
+///
+/// Known limitation: [ClientLoyaltyRepository.getClientSegments] does not
+/// report failures, so a failed segment read looks like "no loyalty rows"
+/// (every follower treated as `'nouveau'`).
 class NotifyFollowersOfPromotion {
   const NotifyFollowersOfPromotion({
     required FollowedMerchantsRepository followedRepo,
@@ -43,13 +50,16 @@ class NotifyFollowersOfPromotion {
   /// Verifies that [callerUid] owns the merchant identified by [merchantId].
   final Future<bool> Function(String merchantId, String callerUid) _isOwner;
 
-  Future<Result<int>> call({
+  Future<PromotionDelivery> call({
     required String merchantId,
     required String merchantName,
     required Promotion promotion,
     required String callerUid,
   }) async {
-    if (merchantId.isEmpty || promotion.id.isEmpty) return const Right(0);
+    if (merchantId.isEmpty || promotion.id.isEmpty) {
+      return const PromotionDeliveryNotAttempted(UnexpectedFailure(
+          message: 'Commerce ou promotion introuvable.'));
+    }
 
     // Ownership guard — blocks cross-promotion (a merchant targeting another
     // merchant's followers). An empty callerUid means the caller is not
@@ -59,20 +69,31 @@ class NotifyFollowersOfPromotion {
         'NotifyFollowersOfPromotion: ownership check failed — aborting',
         error: 'callerUid=$callerUid merchantId=$merchantId',
       );
-      return const Left(UnexpectedFailure(
+      return const PromotionDeliveryNotAttempted(UnexpectedFailure(
           message: 'Vous n\'êtes pas autorisé à envoyer des notifications pour ce commerce.'));
     }
 
     // 1. Resolve all follower IDs.
+    //    A failed lookup is NOT an empty audience: report it, write nothing.
     final followersResult = await _followedRepo.getFollowerIds(merchantId);
-    var targetIds = followersResult.fold((_) => <String>[], (ids) => ids);
+    if (followersResult.isLeft) {
+      final failure = followersResult.fold((f) => f, (_) => null)!;
+      LoggerService.logError(
+        'Follower lookup failed — promotion notification not sent',
+        error: failure.message,
+        context: {'merchantId': merchantId, 'promotionId': promotion.id},
+      );
+      return PromotionDeliveryAudienceUnavailable(failure);
+    }
+    final followerIds = followersResult.fold((_) => <String>[], (ids) => ids);
+    var targetIds = followerIds;
 
     if (targetIds.isEmpty) {
       LoggerService.logInfo(
         'No followers to notify for promotion',
         context: {'merchantId': merchantId, 'promotionId': promotion.id},
       );
-      return const Right(0);
+      return const PromotionDeliveryNoRecipients(followerCount: 0);
     }
 
     // 2. Apply segment filter for premium promotions with explicit targets.
@@ -114,12 +135,15 @@ class NotifyFollowersOfPromotion {
           'targetSegments': promotion.targetSegments,
         },
       );
-      return const Right(0);
+      return PromotionDeliveryNoRecipients(followerCount: followerIds.length);
     }
 
     // 3. Write one notification doc per targeted follower.
     //    Cloud Function `onNotificationCreated` delivers the FCM push.
-    int sent = 0;
+    //    A record counts only once Firestore confirms it; anything else is
+    //    "unconfirmed" (failed or unknown) and is never re-sent here.
+    var recorded = 0;
+    var unconfirmed = 0;
     for (final clientId in targetIds) {
       final notification = ClientNotification(
         id: '',
@@ -135,12 +159,15 @@ class NotifyFollowersOfPromotion {
       );
       final result = await _notificationRepo.create(notification);
       result.fold(
-        (f) => LoggerService.logError(
-          'Failed to notify follower of promotion',
-          error: f.message,
-          context: {'clientId': clientId, 'promotionId': promotion.id},
-        ),
-        (_) => sent++,
+        (f) {
+          unconfirmed++;
+          LoggerService.logError(
+            'Failed to notify follower of promotion',
+            error: f.message,
+            context: {'clientId': clientId, 'promotionId': promotion.id},
+          );
+        },
+        (_) => recorded++,
       );
     }
 
@@ -149,13 +176,16 @@ class NotifyFollowersOfPromotion {
       context: {
         'merchantId': merchantId,
         'promotionId': promotion.id,
-        'sent': sent,
+        'recorded': recorded,
+        'unconfirmed': unconfirmed,
         'eligible': targetIds.length,
-        'totalFollowers': followersResult.fold((_) => 0, (ids) => ids.length),
+        'totalFollowers': followerIds.length,
         'segments': promotion.targetSegments,
       },
     );
 
-    return Right(sent);
+    return unconfirmed == 0
+        ? PromotionDeliveryRecorded(recorded)
+        : PromotionDeliveryPartial(recorded: recorded, unconfirmed: unconfirmed);
   }
 }

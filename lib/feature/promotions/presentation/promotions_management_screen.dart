@@ -8,7 +8,6 @@ import '../../../core/shared/constants/merchant_colors.dart';
 import '../../../core/utils/image_pick_with_source.dart';
 import '../../../core/shared/widgets/snackbar.dart';
 import '../../../core/shared/widgets/yuztoo_pull_refresh.dart';
-import '../../client_notification/application/providers.dart';
 import '../../merchant/application/providers.dart'
     show activeMerchantIdProvider, currentMerchantForOwnerProvider;
 import '../../merchant_partners/application/providers.dart'
@@ -16,9 +15,12 @@ import '../../merchant_partners/application/providers.dart'
 import '../../merchant_associations/presentation/association_section.dart';
 import '../../merchant_partners/domain/entities/merchant_partner.dart';
 import '../../merchant_partners/presentation/partner_invite_sheet.dart';
+import '../../client_notification/application/promotion_delivery.dart';
 import '../application/providers.dart';
+import '../application/use_cases/set_promotion_online.dart';
 import '../domain/entities/promotion.dart';
 import 'promotion_image_crop.dart';
+import 'promotion_delivery_message.dart';
 import 'widgets/add_promo_sheet.dart';
 import 'widgets/promo_analytics.dart';
 import 'widgets/promo_card.dart';
@@ -195,14 +197,41 @@ class _PromotionsManagementScreenState
     );
   }
 
+  /// Promotions whose publish/unpublish or delivery retry is in flight.
+  /// Extra taps are ignored so a double tap cannot publish or notify twice.
+  final Set<String> _pendingPromotionIds = <String>{};
+
   Future<void> _onToggle(Promotion promo, bool isOnline) async {
-    final updated = promo.copyWith(isOnline: isOnline);
-    final updatePromotion = ref.read(updatePromotionProvider);
-    final result = await updatePromotion.call(updated);
-    if (!context.mounted) return;
-    result.fold(
-      (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
+    if (!_pendingPromotionIds.add(promo.id)) return;
+    // Capture everything before the first await: the workflow and its
+    // feedback must complete even if this screen is disposed meanwhile.
+    final messenger = ScaffoldMessenger.of(context);
+    final workflow = ref.read(setPromotionOnlineProvider);
+    final authState = ref.read(authStateProvider);
+    final callerUid = authState is Authenticated ? authState.user.id : '';
+    final fallbackName = authState is Authenticated
+        ? (authState.user.displayName ?? 'Votre commerce')
+        : 'Votre commerce';
+
+    final PromotionToggleResult result;
+    try {
+      result = await workflow(
+        promotion: promo,
+        isOnline: isOnline,
+        callerUid: callerUid,
+        fallbackMerchantName: fallbackName,
+        onStateSaved: (_) {
+          if (mounted) ref.invalidate(merchantPromotionsProvider);
+        },
+      );
+    } finally {
+      _pendingPromotionIds.remove(promo.id);
+    }
+
+    switch (result) {
+      case PromotionToggleFailed(:final failure):
+        if (!messenger.mounted) return;
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               failure.message,
@@ -211,29 +240,76 @@ class _PromotionsManagementScreenState
             backgroundColor: Colors.red.shade700,
           ),
         );
-      },
-      (_) {
-        ref.invalidate(merchantPromotionsProvider);
+      case PromotionTakenOffline():
+        break;
+      case PromotionPublished(:final promotion, :final delivery):
+        _showDeliveryOutcome(
+          messenger: messenger,
+          workflow: workflow,
+          promotion: promotion,
+          delivery: delivery,
+          callerUid: callerUid,
+          fallbackName: fallbackName,
+        );
+    }
+  }
 
-        // Notify followers only when the promotion goes online.
-        if (isOnline) {
-          final authState = ref.read(authStateProvider);
-          if (authState is Authenticated) {
-            ref.read(currentMerchantForOwnerProvider.future).then((merchant) {
-              if (merchant == null) return;
-              final merchantName = merchant.name.isNotEmpty
-                  ? merchant.name
-                  : authState.user.displayName ?? 'Votre commerce';
-              ref.read(notifyFollowersOfPromotionProvider).call(
-                    merchantId: merchant.id,
-                    merchantName: merchantName,
-                    promotion: updated,
-                    callerUid: authState.user.id,
+  /// Tells the merchant what is known about notifying followers. The
+  /// promotion is online in every case. « Réessayer » is offered only when
+  /// nothing was written, so it can never notify a follower twice; it re-runs
+  /// delivery alone and never republishes.
+  void _showDeliveryOutcome({
+    required ScaffoldMessengerState messenger,
+    required SetPromotionOnline workflow,
+    required Promotion promotion,
+    required PromotionDelivery delivery,
+    required String callerUid,
+    required String fallbackName,
+  }) {
+    if (!messenger.mounted) return;
+    final message = promotionDeliveryMessage(delivery);
+    final isProblem = delivery is PromotionDeliveryAudienceUnavailable ||
+        delivery is PromotionDeliveryNotAttempted ||
+        delivery is PromotionDeliveryPartial;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: isProblem
+              ? merchantSnackBarTextOnWarmAccent()
+              : merchantSnackBarTextOnGold(),
+        ),
+        backgroundColor:
+            isProblem ? Colors.red.shade700 : MerchantColors.gold,
+        duration: Duration(seconds: isProblem ? 8 : 4),
+        action: delivery.canRetrySafely
+            ? SnackBarAction(
+                label: 'Réessayer',
+                textColor: Colors.white,
+                onPressed: () async {
+                  if (!_pendingPromotionIds.add(promotion.id)) return;
+                  final PromotionDelivery retried;
+                  try {
+                    retried = await workflow.notifyFollowers(
+                      promotion: promotion,
+                      callerUid: callerUid,
+                      fallbackMerchantName: fallbackName,
+                    );
+                  } finally {
+                    _pendingPromotionIds.remove(promotion.id);
+                  }
+                  _showDeliveryOutcome(
+                    messenger: messenger,
+                    workflow: workflow,
+                    promotion: promotion,
+                    delivery: retried,
+                    callerUid: callerUid,
+                    fallbackName: fallbackName,
                   );
-            });
-          }
-        }
-      },
+                },
+              )
+            : null,
+      ),
     );
   }
 

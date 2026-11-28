@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/core/domain/core/either.dart';
+import 'package:flutter_yuztoo/core/domain/core/failure.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';
+import 'package:flutter_yuztoo/feature/client_notification/application/promotion_delivery.dart';
 import 'package:flutter_yuztoo/feature/client_notification/application/use_cases/notify_followers_of_promotion.dart';
 import 'package:flutter_yuztoo/feature/client_notification/domain/entities/client_notification.dart';
 import 'package:flutter_yuztoo/feature/client_notification/domain/repositories/client_notification_repository.dart';
@@ -14,12 +16,16 @@ import 'package:flutter_yuztoo/feature/promotions/domain/entities/promotion.dart
 // ── Fakes (duplicated from rappels tests to keep feature tests self-contained) ─
 
 class _FakeFollowed implements FollowedMerchantsRepository {
-  _FakeFollowed({this.followerIds = const []});
+  _FakeFollowed({this.followerIds = const [], this.lookupFails = false});
   final List<String> followerIds;
+  final bool lookupFails;
 
   @override
   Future<Result<List<String>>> getFollowerIds(String merchantId) async =>
-      Right(followerIds);
+      lookupFails
+          ? const Left(
+              UnexpectedFailure(message: 'Impossible de charger les abonnés'))
+          : Right(followerIds);
 
   @override
   Future<Result<Unit>> add(String userId, String merchantId) async =>
@@ -67,9 +73,18 @@ class _FakeFollowed implements FollowedMerchantsRepository {
 }
 
 class _FakeNotifRepo implements ClientNotificationRepository {
+  _FakeNotifRepo({this.rejectFor = const {}});
+
+  /// Client ids whose record write is rejected (e.g. permission-denied).
+  final Set<String> rejectFor;
   int createCount = 0;
+  int rejectedCount = 0;
   @override
   Future<Result<ClientNotification>> create(ClientNotification n) async {
+    if (rejectFor.contains(n.clientId)) {
+      rejectedCount++;
+      return const Left(UnexpectedFailure(message: 'permission-denied'));
+    }
     createCount++;
     return Right(n.copyWith(id: 'nid_$createCount'));
   }
@@ -187,7 +202,7 @@ void main() {
         promotion: _promo(id: 'p1'),
         callerUid: '',
       );
-      expect(r.isLeft, isTrue);
+      expect(r, isA<PromotionDeliveryNotAttempted>());
     });
 
     test('returns Left when ownership fails', () async {
@@ -204,7 +219,7 @@ void main() {
         promotion: _promo(id: 'p1'),
         callerUid: 'owner1',
       );
-      expect(r.isLeft, isTrue);
+      expect(r, isA<PromotionDeliveryNotAttempted>());
       expect(notif.createCount, 0);
     });
 
@@ -222,7 +237,7 @@ void main() {
         promotion: _promo(id: 'p1', type: ClientType.gratuit),
         callerUid: 'owner1',
       );
-      expect(r.fold((_) => -1, (n) => n), 2);
+      expect((r as PromotionDeliveryRecorded).recorded, 2);
       expect(notif.createCount, 2);
     });
 
@@ -251,7 +266,7 @@ void main() {
         ),
         callerUid: 'owner1',
       );
-      expect(r.fold((_) => -1, (n) => n), 2);
+      expect((r as PromotionDeliveryRecorded).recorded, 2);
       expect(notif.createCount, 2);
     });
 
@@ -275,7 +290,8 @@ void main() {
         ),
         callerUid: 'owner1',
       );
-      expect(r.fold((_) => -1, (n) => n), 0);
+      expect((r as PromotionDeliveryNoRecipients).followerCount, 2,
+          reason: 'followers exist, none in the targeted segments');
       expect(notif.createCount, 0);
     });
 
@@ -303,8 +319,68 @@ void main() {
         ),
         callerUid: 'owner1',
       );
-      expect(r.fold((_) => -1, (n) => n), 1);
+      expect((r as PromotionDeliveryRecorded).recorded, 1);
       expect(notif.createCount, 1);
+    });
+
+    // ── W02 regression IDs ────────────────────────────────────────────────
+
+    NotifyFollowersOfPromotion uc0(_FakeFollowed f, _FakeNotifRepo n) =>
+        NotifyFollowersOfPromotion(
+          followedRepo: f,
+          notificationRepo: n,
+          loyaltyRepo: _FakeLoyalty(),
+          isOwner: _ownsM1,
+        );
+    Future<PromotionDelivery> run(NotifyFollowersOfPromotion uc) => uc.call(
+          merchantId: 'm1',
+          merchantName: 'Shop',
+          promotion: _promo(id: 'p1'),
+          callerUid: 'owner1',
+        );
+
+    test('W02-D1 failed follower lookup → AudienceUnavailable, zero writes',
+        () async {
+      final notif = _FakeNotifRepo();
+      final r = await run(uc0(
+          _FakeFollowed(followerIds: ['a', 'b'], lookupFails: true), notif));
+      expect(r, isA<PromotionDeliveryAudienceUnavailable>());
+      expect((r as PromotionDeliveryAudienceUnavailable).failure.message,
+          'Impossible de charger les abonnés');
+      expect(r.canRetrySafely, isTrue);
+      expect(notif.createCount + notif.rejectedCount, 0);
+    });
+
+    test('W02-D1-control genuinely empty audience → NoRecipients(0)', () async {
+      final notif = _FakeNotifRepo();
+      final r = await run(uc0(_FakeFollowed(followerIds: const []), notif));
+      expect((r as PromotionDeliveryNoRecipients).followerCount, 0);
+      expect(r.canRetrySafely, isFalse);
+      expect(notif.createCount, 0);
+    });
+
+    test('W02-D3 partial: rejected writes are unconfirmed, not counted as sent',
+        () async {
+      final notif = _FakeNotifRepo(rejectFor: {'b'});
+      final r =
+          await run(uc0(_FakeFollowed(followerIds: ['a', 'b', 'c']), notif));
+      final partial = r as PromotionDeliveryPartial;
+      expect(partial.recorded, 2);
+      expect(partial.unconfirmed, 1);
+      expect(partial.eligible, 3);
+      expect(partial.canRetrySafely, isFalse,
+          reason: 'records already exist: a retry would duplicate them');
+      expect(notif.createCount, 2);
+    });
+
+    test('W02-D3b every write rejected (permission denied) → Partial(0, n)',
+        () async {
+      final notif = _FakeNotifRepo(rejectFor: {'a', 'b'});
+      final r = await run(uc0(_FakeFollowed(followerIds: ['a', 'b']), notif));
+      final partial = r as PromotionDeliveryPartial;
+      expect(partial.recorded, 0);
+      expect(partial.unconfirmed, 2);
+      expect(notif.createCount, 0);
     });
   });
 }
