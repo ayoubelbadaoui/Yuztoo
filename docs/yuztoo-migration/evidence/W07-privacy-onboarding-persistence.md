@@ -65,9 +65,28 @@ untouched.
 
 `integration_test/onboarding_flow_test.dart` now overrides both draft
 providers with per-case in-memory stores, so a case can no longer resume where
-an earlier one stopped. **On-device re-run: pending** (the Samsung was not
-connected when this was written). The separate « Suivant » timing question
-(case 1, 400 ms after choosing a city) is not addressed here.
+an earlier one stopped.
+
+On-device re-run (Samsung SM-A175F, `--flavor dev`, 2026-11-28):
+
+| | W01 run (before) | W07 run (after) |
+|---|---|---|
+| Cases 2–4 start at « Commencer » | FAIL ×3 (`Found 0 widgets with text "Commencer"` — resumed a leaked draft) | **PASS** — every case starts fresh |
+| Client cases overall | 4 failed | 4 failed, **for a different reason** (below) |
+| Merchant case | PASS | PASS |
+
+New failure, same in all 4 client cases, line 162: after typing first and
+last name, « Date de naissance » never appears. The tap on « Suivant » lands
+on another widget (`tap() derived an Offset … that would not hit test`). A
+mid-test screenshot shows the **Samsung keyboard open and covering the
+« Suivant » button** on the name step; nothing on screen moves the button
+above the keyboard. This is an onboarding layout / test-input issue, not
+persistence, and is handed back (not fixed in W07):
+- product: keep the name-step CTA visible above the keyboard (real users on
+  this phone must close the keyboard to find « Suivant »);
+- test: close the keyboard (`FocusManager.instance.primaryFocus?.unfocus()` /
+  `testTextInput.receiveAction(TextInputAction.done)`) before tapping.
+The earlier « Suivant after city » timing question is still open behind it.
 
 ## Commands and results
 
@@ -99,7 +118,7 @@ connected when this was written). The separate « Suivant » timing question
 
 ## Unverified / residual
 
-1. Integration test re-run on the Samsung pending (see above).
+1. On-device client cases still fail on the keyboard-covered « Suivant » (see above; onboarding UI, not W07).
 2. `PortableUserDataExport` (application) still reads Firestore directly to
    build the export; not in the W07 brief's list (consent, export request,
    file I/O). `merchant_settings_screen.dart` uses SharedPreferences for its
