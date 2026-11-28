@@ -17,6 +17,19 @@ class InstalledAppVersion {
   final bool isIos;
 }
 
+/// Which config a [ForceUpdateDecision] was computed from.
+enum ForceUpdateConfigBasis {
+  /// The latest value read from `app_config/force_update`.
+  fresh,
+
+  /// The read is failing; the last config confirmed in this session is used,
+  /// so a confirmed mandatory floor keeps blocking through transient errors.
+  lastConfirmed,
+
+  /// The read is failing and nothing was confirmed yet: fail open.
+  unavailable,
+}
+
 /// Outcome of comparing [ForceUpdateConfig] with the installed build.
 class ForceUpdateDecision {
   const ForceUpdateDecision({
@@ -25,9 +38,11 @@ class ForceUpdateDecision {
     required this.installed,
     required this.platformMinBuild,
     required this.storeUrl,
+    this.basis = ForceUpdateConfigBasis.fresh,
   });
 
   final bool required;
+  final ForceUpdateConfigBasis basis;
   final ForceUpdateConfig config;
   final InstalledAppVersion installed;
   final int platformMinBuild;
@@ -48,6 +63,7 @@ class ForceUpdateDecision {
 ForceUpdateDecision evaluateForceUpdate({
   required ForceUpdateConfig config,
   required InstalledAppVersion installed,
+  ForceUpdateConfigBasis basis = ForceUpdateConfigBasis.fresh,
 }) {
   final min =
       installed.isIos ? config.iosMinBuild : config.androidMinBuild;
@@ -59,5 +75,6 @@ ForceUpdateDecision evaluateForceUpdate({
     installed: installed,
     platformMinBuild: min,
     storeUrl: config.resolveStoreUrl(isIos: installed.isIos),
+    basis: basis,
   );
 }

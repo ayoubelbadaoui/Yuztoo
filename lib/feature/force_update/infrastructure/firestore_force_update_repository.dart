@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/infrastructure/logger_service.dart';
@@ -28,6 +30,9 @@ class FirestoreForceUpdateRepository implements IForceUpdateRepository {
   DocumentReference<Map<String, dynamic>> get _doc =>
       _firestore.collection(collection).doc(docId);
 
+  /// Missing document → [ForceUpdateConfig.disabled]. Read errors are logged
+  /// and **forwarded** so the application layer can tell "unknown" from a
+  /// real config (see `watchForceUpdateConfigState`).
   @override
   Stream<ForceUpdateConfig> watchConfig() {
     return _doc.snapshots().map((snap) {
@@ -35,13 +40,18 @@ class FirestoreForceUpdateRepository implements IForceUpdateRepository {
         return ForceUpdateConfig.disabled;
       }
       return configFromMap(snap.data()!);
-    }).handleError((Object e, StackTrace st) {
-      LoggerService.logError(
-        'Failed to watch force_update config',
-        error: e,
-        stackTrace: st,
-      );
-    });
+    }).transform(
+      StreamTransformer<ForceUpdateConfig, ForceUpdateConfig>.fromHandlers(
+        handleError: (Object e, StackTrace st, EventSink<ForceUpdateConfig> sink) {
+          LoggerService.logError(
+            'Failed to watch force_update config',
+            error: e,
+            stackTrace: st,
+          );
+          sink.addError(e, st);
+        },
+      ),
+    );
   }
 
   /// Shared with unit tests — maps a Firestore map to [ForceUpdateConfig].
