@@ -2,30 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/feature/discovery/domain/discovery_recommended_partners.dart';
 
 void main() {
-  group('partnerMerchantIdFromFirestore', () {
-    test('reads string partner_merchant_id', () {
-      expect(
-        partnerMerchantIdFromFirestore({'partner_merchant_id': 'imigo-id'}),
-        'imigo-id',
-      );
-    });
-
-    test('trims string ids', () {
-      expect(
-        partnerMerchantIdFromFirestore({'partner_merchant_id': '  imigo-id  '}),
-        'imigo-id',
-      );
-    });
-
-    test('returns null when missing or empty', () {
-      expect(partnerMerchantIdFromFirestore({}), isNull);
-      expect(
-        partnerMerchantIdFromFirestore({'partner_merchant_id': ''}),
-        isNull,
-      );
-    });
-  });
-
   group('shouldIncludeInDiscoveryRecommendations', () {
     const userId = 'client-1';
     const followed = {'lkhobz-id'};

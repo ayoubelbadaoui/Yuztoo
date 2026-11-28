@@ -1,5 +1,5 @@
 import '../../../core/domain/entities/french_commune.dart';
-import '../../../core/infrastructure/city_catalog_repository.dart';
+import '../../../core/domain/city_area_lookup.dart';
 import '../../../core/utils/city_input.dart';
 import '../../../core/utils/city_match.dart';
 
@@ -19,10 +19,10 @@ import '../../../core/utils/city_match.dart';
 /// When the API is offline, bundled launch-area EPCI / département lists keep
 /// expansion working; the original label is always kept as a minimum.
 class CityAgglomerationExpander {
-  CityAgglomerationExpander({required CityCatalogRepository catalog})
+  CityAgglomerationExpander({required CityAreaLookup catalog})
       : _catalog = catalog;
 
-  final CityCatalogRepository _catalog;
+  final CityAreaLookup _catalog;
 
   /// Upper bound for one city's département lookup (and one peer-list fetch).
   static const Duration perCityTimeout = Duration(seconds: 6);

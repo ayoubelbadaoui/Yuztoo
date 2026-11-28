@@ -30,6 +30,17 @@ class FirestoreMerchantPartnerRepository implements IMerchantPartnerRepository {
   }
 
   @override
+  Future<List<MerchantPartner>> listMerchantPartners(String merchantId) async {
+    if (merchantId.isEmpty) return const [];
+    final snap = await _col(merchantId).get();
+    return snap.docs
+        .mapSkippingInvalid(
+            (doc) => MerchantPartnerDto.fromFirestore(doc, merchantId)?.toDomain())
+        .whereType<MerchantPartner>()
+        .toList();
+  }
+
+  @override
   Future<void> addPartner({
     required String merchantId,
     required String partnerMerchantId,

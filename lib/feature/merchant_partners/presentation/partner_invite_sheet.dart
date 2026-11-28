@@ -29,7 +29,7 @@ class PartnerInviteSheet extends ConsumerStatefulWidget {
 class _PartnerInviteSheetState extends ConsumerState<PartnerInviteSheet> {
   final TextEditingController _ctrl = TextEditingController();
   final FocusNode _focus = FocusNode();
-  List<Map<String, dynamic>> _results = [];
+  List<partners_providers.MerchantSearchHit> _results = [];
   bool _loading = false;
   String _query = '';
   Timer? _debounce;
@@ -67,7 +67,8 @@ class _PartnerInviteSheetState extends ConsumerState<PartnerInviteSheet> {
 
   Future<void> _search(String q) async {
     try {
-      final snap = await partners_providers.searchMerchantsProvider(q);
+      final snap =
+          await ref.read(partners_providers.merchantSearchProvider).search(q);
       if (mounted && _query == q) setState(() => _results = snap);
     } catch (_) {
       if (mounted && _query == q) setState(() => _results = []);
@@ -76,15 +77,15 @@ class _PartnerInviteSheetState extends ConsumerState<PartnerInviteSheet> {
     }
   }
 
-  void _select(Map<String, dynamic> m) {
+  void _select(partners_providers.MerchantSearchHit m) {
     final partner = MerchantPartner(
       id: '',
       merchantId: widget.merchantId,
-      partnerMerchantId: m['id'] as String,
-      partnerName: m['name'] as String,
-      partnerLogoUrl: m['logoUrl'] as String?,
-      partnerCity: m['city'] as String?,
-      partnerMerchantType: m['merchantType'] as String?,
+      partnerMerchantId: m.id,
+      partnerName: m.name,
+      partnerLogoUrl: m.logoUrl,
+      partnerCity: m.city,
+      partnerMerchantType: m.merchantType,
       addedAt: DateTime.now(),
       isPending: false,
     );
@@ -297,15 +298,15 @@ class _PartnerInviteSheetState extends ConsumerState<PartnerInviteSheet> {
 class _ResultTile extends StatelessWidget {
   const _ResultTile({required this.data, required this.onTap});
 
-  final Map<String, dynamic> data;
+  final partners_providers.MerchantSearchHit data;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final name = data['name'] as String? ?? '';
-    final city = data['city'] as String? ?? '';
-    final logoUrl = data['logoUrl'] as String?;
-    final type = data['merchantType'] as String?;
+    final name = data.name;
+    final city = data.city;
+    final logoUrl = data.logoUrl;
+    final type = data.merchantType;
 
     return GestureDetector(
       onTap: onTap,

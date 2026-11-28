@@ -1,0 +1,49 @@
+{
+  "boulangerie|": [
+    "a08|alpha boulange||null|b2c|Boulangerie",
+    "a09|Alpha Boulange B||null|b2c|Boulangerie",
+    "a01|Boulangerie Martin|Belfort|null|b2c|bouche_boulangerie",
+    "a02|Le Fournil|Héricourt|null|b2c|Boulangerie & Pâtisserie"
+  ],
+  "patisserie|": [
+    "a05|Elise SARL||null|b2c|",
+    "a01|Boulangerie Martin|Belfort|null|b2c|bouche_boulangerie",
+    "a02|Le Fournil|Héricourt|null|b2c|Boulangerie & Pâtisserie"
+  ],
+  "PÂTISSERIE|": [
+    "a05|Elise SARL||null|b2c|",
+    "a01|Boulangerie Martin|Belfort|null|b2c|bouche_boulangerie",
+    "a02|Le Fournil|Héricourt|null|b2c|Boulangerie & Pâtisserie"
+  ],
+  "cafe|": [
+    "a10|||null|b2c|bouche_cafe",
+    "a03|Café du Centre|Belfort|https://cdn/c.png|b2c|bouche_cafe"
+  ],
+  "ca|": [
+    "a10|||null|b2c|bouche_cafe",
+    "a04|CADENCE|Montbéliard|null|b2b|Mode",
+    "a03|Café du Centre|Belfort|https://cdn/c.png|b2c|bouche_cafe"
+  ],
+  "bouche|": [
+    "a10|||null|b2c|bouche_cafe",
+    "a06|Boucherie Dupont||null|b2b|bouche_boucherie",
+    "a01|Boulangerie Martin|Belfort|null|b2c|bouche_boulangerie",
+    "a03|Café du Centre|Belfort|https://cdn/c.png|b2c|bouche_cafe",
+    "a11|Fromages Lucie||null|b2c|Fromagerie & Crèmerie"
+  ],
+  "fromage|": [
+    "a11|Fromages Lucie||null|b2c|Fromagerie & Crèmerie"
+  ],
+  "zzz|": [],
+  "   |": [],
+  "boulangerie|b2b": [],
+  "bouche|b2b": [
+    "a06|Boucherie Dupont||null|b2b|bouche_boucherie"
+  ],
+  "bouche|b2c": [
+    "a10|||null|b2c|bouche_cafe",
+    "a01|Boulangerie Martin|Belfort|null|b2c|bouche_boulangerie",
+    "a03|Café du Centre|Belfort|https://cdn/c.png|b2c|bouche_cafe",
+    "a11|Fromages Lucie||null|b2c|Fromagerie & Crèmerie"
+  ]
+}

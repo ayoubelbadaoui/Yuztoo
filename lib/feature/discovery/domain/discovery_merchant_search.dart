@@ -1,7 +1,7 @@
 import '../../../core/utils/text_search.dart';
 import '../../merchant/domain/entities/merchant.dart';
-import '../../merchant_onboarding/presentation/widgets/merchant_category_catalog.dart';
-import '../../merchant_onboarding/presentation/widgets/subcategory/merchant_subcategory_catalog.dart';
+import '../../merchant_onboarding/domain/catalog/merchant_category_catalog.dart';
+import '../../merchant_onboarding/domain/catalog/merchant_subcategory_catalog.dart';
 
 List<String> _nonEmptyLabels(Iterable<String?> values) => [
       for (final value in values)
@@ -25,22 +25,27 @@ List<String> discoverySearchLabelsFor(Merchant merchant) {
   ]);
 }
 
-/// Same label expansion for raw Firestore merchant maps (partner invite search).
-List<String> discoverySearchLabelsFromFirestore(Map<String, dynamic> data) {
-  final categoryId = (data['category_id'] as String?)?.trim();
-  final categories = data['categories'];
+/// Same label expansion from already-decoded merchant fields (partner /
+/// association search). Mirrors the former raw-map variant: blank values are
+/// dropped and labels trimmed.
+List<String> discoverySearchLabelsForFields({
+  String? displayName,
+  String? name,
+  String? subcategoryTitle,
+  String? categoryId,
+  List<String> categories = const [],
+}) {
+  final id = categoryId?.trim();
   return _nonEmptyLabels([
-    data['display_name'] as String?,
-    data['name'] as String?,
-    data['subcategory_title'] as String?,
-    if (categoryId != null && categoryId.isNotEmpty) ...[
-      categoryId.replaceAll('_', ' '),
-      MerchantCategoryCatalog.byId(categoryId)?.title,
-      MerchantSubcategoryCatalog.titleForId(categoryId),
+    displayName,
+    name,
+    subcategoryTitle,
+    if (id != null && id.isNotEmpty) ...[
+      id.replaceAll('_', ' '),
+      MerchantCategoryCatalog.byId(id)?.title,
+      MerchantSubcategoryCatalog.titleForId(id),
     ],
-    if (categories is List)
-      for (final c in categories)
-        if (c is String) c,
+    ...categories,
   ]);
 }
 

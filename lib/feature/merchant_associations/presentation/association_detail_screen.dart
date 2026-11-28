@@ -19,7 +19,7 @@ Future<void> _showAddMemberSheet(
   required Set<String> existingIds,
 }) async {
   final ctrl = TextEditingController();
-  var results = <Map<String, dynamic>>[];
+  var results = <partners_providers.MerchantSearchHit>[];
   var loading = false;
   Timer? debounce;
 
@@ -35,11 +35,13 @@ Future<void> _showAddMemberSheet(
         builder: (ctx, setModal) {
           Future<void> runSearch(String q) async {
             try {
-              final snap = await partners_providers.searchMerchantsProvider(q);
+              final snap = await ref
+                  .read(partners_providers.merchantSearchProvider)
+                  .search(q);
               if (!ctx.mounted) return;
               setModal(() {
                 results = snap
-                    .where((m) => !existingIds.contains(m['id'] as String? ?? ''))
+                    .where((m) => !existingIds.contains(m.id))
                     .toList();
                 loading = false;
               });
@@ -136,13 +138,12 @@ Future<void> _showAddMemberSheet(
                       itemCount: results.length,
                       itemBuilder: (_, i) {
                         final m = results[i];
-                        final id = (m['id'] as String?) ?? '';
-                        final name = (m['display_name'] as String?) ??
-                            (m['name'] as String?) ??
-                            id;
-                        final city = (m['city'] as String?) ?? '';
-                        final logo = (m['logoUrl'] as String?) ??
-                            (m['logo_url'] as String?);
+                        final id = m.id;
+                        // Hits carry the stored `name` (never display_name),
+                        // as the former map rows did.
+                        final name = m.name;
+                        final city = m.city;
+                        final logo = m.logoUrl;
                         return ListTile(
                           title: Text(
                             name,

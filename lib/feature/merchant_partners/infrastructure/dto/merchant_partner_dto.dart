@@ -26,6 +26,16 @@ class MerchantPartnerDto {
   final DateTime addedAt;
   final bool isPending;
 
+  /// `partner_merchant_id` is a string id on current rows and a
+  /// DocumentReference on legacy ones. Strings are trimmed; anything else
+  /// (missing, number, …) decodes to '' (row kept, id unknown — discovery
+  /// skips it).
+  static String partnerMerchantIdFromWire(Object? raw) {
+    if (raw is String) return raw.trim();
+    if (raw is DocumentReference) return raw.id;
+    return '';
+  }
+
   static MerchantPartnerDto? fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
     String merchantId,
@@ -45,7 +55,7 @@ class MerchantPartnerDto {
     return MerchantPartnerDto(
       id: doc.id,
       merchantId: merchantId,
-      partnerMerchantId: fsString(data['partner_merchant_id']) ?? '',
+      partnerMerchantId: partnerMerchantIdFromWire(data['partner_merchant_id']),
       partnerName: fsString(data['partner_name']) ?? '',
       partnerLogoUrl: fsString(data['partner_logo_url']),
       partnerCity: fsString(data['partner_city']),

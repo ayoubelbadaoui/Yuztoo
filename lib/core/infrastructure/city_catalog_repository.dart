@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/city_area_lookup.dart';
 import '../domain/entities/french_commune.dart';
 import '../utils/city_match.dart';
 import '../utils/launch_area_basins.dart';
@@ -28,7 +29,7 @@ import '../utils/local_area_cities.dart';
 ///       ?nom=<query>&boost=population&limit=<limit>
 ///       &fields=nom,code,codesPostaux,population,codeDepartement,
 ///               codeRegion,codeEpci,centre
-class CityCatalogRepository {
+class CityCatalogRepository implements CityAreaLookup {
   CityCatalogRepository({
     http.Client? httpClient,
     Duration timeout = const Duration(seconds: 5),
@@ -155,6 +156,7 @@ class CityCatalogRepository {
   /// Prefers an exact name match; when [preferDepartment] is set, prefer a
   /// hit in that department (disambiguates e.g. Belfort vs Belfort-du-Quercy).
   /// Returns null when the API is unreachable or no usable match exists.
+  @override
   Future<FrenchCommune?> resolveByName(
     String name, {
     String? preferDepartment,
@@ -316,6 +318,7 @@ class CityCatalogRepository {
   /// bundled launch-area EPCI lists so Découvrir never collapses to
   /// exact-match-only for Héricourt / Montbéliard. Results are cached
   /// in-memory for the lifetime of this repository instance.
+  @override
   Future<List<String>> communeNamesForEpci(String epciCode) async {
     final code = epciCode.trim();
     if (code.isEmpty) return const <String>[];
@@ -353,6 +356,7 @@ class CityCatalogRepository {
   ///
   /// Returns an empty list on network / parsing errors. Results are cached
   /// in-memory for the lifetime of this repository instance.
+  @override
   Future<List<String>> communeNamesForDepartment(String departmentCode) async {
     final code = departmentCode.trim();
     if (code.isEmpty) return const <String>[];

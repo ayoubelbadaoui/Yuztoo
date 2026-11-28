@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../../merchant/domain/entities/merchant.dart';
 
 /// Partner row on `merchants/{id}/partners/{partnerDocId}`.
@@ -15,17 +13,6 @@ class DiscoveryPartnerSnapshot {
   final String partnerName;
   final String? partnerLogoUrl;
   final String? partnerCity;
-}
-
-/// Reads [partner_merchant_id] from Firestore (string or document reference).
-String? partnerMerchantIdFromFirestore(Map<String, dynamic> data) {
-  final raw = data['partner_merchant_id'];
-  if (raw is String) {
-    final trimmed = raw.trim();
-    if (trimmed.isNotEmpty) return trimmed;
-  }
-  if (raw is DocumentReference) return raw.id;
-  return null;
 }
 
 /// Whether a partner business should appear in Découvrir → Recommandés.

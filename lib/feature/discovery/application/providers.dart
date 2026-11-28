@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/infrastructure/firebase_providers.dart';
@@ -8,6 +7,8 @@ import '../../client_home/application/providers.dart'
     show followedMerchantIdsForCurrentUserProvider;
 import '../../merchant/domain/entities/merchant.dart';
 import '../../merchant/infrastructure/merchant_repository_provider.dart';
+import '../../merchant_partners/application/providers.dart'
+    as partners_providers;
 import '../../profile/application/user_safety_providers.dart'
     show blockedMerchantIdsProvider;
 import '../domain/city_agglomeration_expander.dart';
@@ -157,20 +158,16 @@ final discoveryRecommendedMerchantsProvider =
       ref.watch(blockedMerchantIdsProvider).valueOrNull ?? const <String>{};
 
   final repo = ref.watch(merchantRepositoryProvider);
-  final firestore = FirebaseFirestore.instance;
+  final partnerRepo = ref.watch(partners_providers.merchantPartnerRepositoryProvider);
   final partnerSnapshots = <String, DiscoveryPartnerSnapshot>{};
 
   await Future.wait(followedIds.map((merchantId) async {
-    final snap = await firestore
-        .collection('merchants')
-        .doc(merchantId)
-        .collection('partners')
-        .get();
-    for (final doc in snap.docs) {
-      final data = doc.data();
-      if (data['is_pending'] == true) continue;
-      final pid = partnerMerchantIdFromFirestore(data);
-      if (pid == null) continue;
+    // Ids are decoded at the adapter (string or legacy DocumentReference).
+    final rows = await partnerRepo.listMerchantPartners(merchantId);
+    for (final row in rows) {
+      if (row.isPending) continue;
+      final pid = row.partnerMerchantId;
+      if (pid.isEmpty) continue;
       if (!shouldIncludeInDiscoveryRecommendations(
         partnerMerchantId: pid,
         currentUserId: userId,
@@ -183,9 +180,9 @@ final discoveryRecommendedMerchantsProvider =
         pid,
         () => DiscoveryPartnerSnapshot(
           partnerMerchantId: pid,
-          partnerName: (data['partner_name'] as String?)?.trim() ?? '',
-          partnerLogoUrl: data['partner_logo_url'] as String?,
-          partnerCity: data['partner_city'] as String?,
+          partnerName: row.partnerName.trim(),
+          partnerLogoUrl: row.partnerLogoUrl,
+          partnerCity: row.partnerCity,
         ),
       );
     }
