@@ -5,9 +5,12 @@ version: 1.0.10+81
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
-  # iOS 27 SDK kills apps without the UIScene lifecycle at launch; UIScene
-  # support (FlutterImplicitEngineDelegate) needs Flutter 3.41+.
-  flutter: ">=3.41.0"
+  # Floor = highest Flutter requirement in pubspec.lock (app_links 7.2.x and
+  # google_sign_in_android 7.2.x need >=3.44.0). This also covers the iOS 27
+  # UIScene lifecycle (FlutterImplicitEngineDelegate, Flutter 3.41+). CI pins
+  # the tested release in .github/workflows/qa.yml; keep both in step
+  # (test/toolchain/toolchain_consistency_test.dart enforces it).
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:
@@ -39,9 +42,8 @@ dependencies:
   mobile_scanner: ^7.0.0
   qr_flutter: ^4.1.0
   gal: ^2.3.2
-  # 1.5.1+ requires Dart ^3.10; keep 1.4.x for Dart 3.9 (Flutter 3.35.x).
   wakelock_plus: ^1.4.0
-  # 7.x requires Dart ^3.10 / Flutter >=3.38.1; keep 6.x for Flutter 3.35.x (Dart 3.9.x).
+  # 7.2.x requires Flutter >=3.44.0 (sets the environment floor above).
   app_links: ^7.2.2
   intl: ^0.20.2
   share_plus: ^12.0.2
@@ -70,10 +72,11 @@ dev_dependencies:
   mocktail: ^1.0.1
   fake_cloud_firestore: ^4.3.0
   flutter_launcher_icons: ^0.14.4
-  # Temporarily omitted for release APK builds: Flutter was registering
-  # IntegrationTestPlugin into release, which fails javac. Re-enable for IT.
-  # integration_test:
-  #   sdk: flutter
+  # Dev-only plugin: Flutter >=3.44 leaves dev_dependency plugins out of
+  # release builds, so IntegrationTestPlugin is no longer registered into
+  # release APK/AAB (the javac failure that caused it to be commented out).
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
