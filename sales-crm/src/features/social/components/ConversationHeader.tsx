@@ -8,7 +8,7 @@ import {
   leadStageLabels,
   leadTypeLabels,
 } from '@/features/leads/domain/lead'
-import { getLeadById } from '@/features/leads/services/leadService'
+import { useOpenLead } from '@/features/leads/hooks/useOpenLead'
 import { AttachLeadMenu } from '@/features/social/components/AttachLeadMenu'
 import { PlatformDot } from '@/features/social/components/PlatformTabs'
 import type { SocialConversation } from '@/features/social/domain/conversation'
@@ -35,7 +35,7 @@ export function ConversationHeader({
   onLeadChanged,
 }: Props) {
   const [editing, setEditing] = useState<Lead | null>(null)
-  const [isOpening, setIsOpening] = useState(false)
+  const { openLead: loadLead, isOpening } = useOpenLead(workspaceId)
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -44,11 +44,9 @@ export function ConversationHeader({
   }, [conversation.id])
 
   const openLead = async () => {
-    if (!workspaceId || !conversation.lead) return
-    setIsOpening(true)
-    const { data } = await getLeadById(workspaceId, conversation.lead.id)
-    setIsOpening(false)
-    if (data) setEditing(data)
+    if (!conversation.lead) return
+    const lead = await loadLead(conversation.lead.id)
+    if (lead) setEditing(lead)
   }
 
   return (

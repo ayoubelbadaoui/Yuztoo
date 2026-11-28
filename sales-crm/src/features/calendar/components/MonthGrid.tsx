@@ -1,7 +1,7 @@
 import type { Appointment } from '@/features/calendar/domain/appointment'
 import { isSameDay, weekdayLabels } from '@/features/calendar/domain/appointment'
 import { AppointmentChip } from '@/features/calendar/components/AppointmentChip'
-import { groupByDay } from '@/features/calendar/services/appointmentService'
+import { groupByDay } from '@/features/calendar/domain/appointment'
 
 const MAX_VISIBLE = 2
 

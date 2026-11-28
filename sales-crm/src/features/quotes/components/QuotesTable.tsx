@@ -4,7 +4,7 @@ import { formatEuro, modules, plans } from '@/features/quotes/domain/catalog'
 import type { Quote, QuoteStatus } from '@/features/quotes/domain/quote'
 import { formatQuoteDate, quoteStatusLabels } from '@/features/quotes/domain/quote'
 import { ShareLinkButtons } from '@/features/quotes/components/ShareLinkButtons'
-import { quoteAmount } from '@/features/quotes/services/quoteService'
+import { quoteAmount } from '@/features/quotes/domain/pricing'
 
 const statusTones: Record<QuoteStatus, BadgeTone> = {
   draft: 'neutral',

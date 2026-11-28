@@ -1,18 +1,13 @@
 import { Store, X } from 'lucide-react'
-import { useCallback } from 'react'
 
 import { Field, controlClass } from '@/components/ui/Field'
-import type {
-  NewsMerchantOption,
-  YuztooNewsCtaKind,
-} from '@/features/cms-app/domain/yuztooNews'
+import type { YuztooNewsCtaKind } from '@/features/cms-app/domain/yuztooNews'
 import {
   YUZTOO_NEWS_CTA_LABEL_MAX,
   YUZTOO_NEWS_DEFAULT_CTA_LABEL,
   yuztooNewsCtaKindLabels,
 } from '@/features/cms-app/domain/yuztooNews'
-import { useDebouncedLookup } from '@/features/cms-app/hooks/useDebouncedLookup'
-import { searchActuMerchants } from '@/features/cms-app/services/yuztooNewsLookupService'
+import { useActuMerchantSearch } from '@/features/cms-app/hooks/useNewsLookups'
 
 export type ButtonShop = { id: string; label: string | null }
 
@@ -115,12 +110,8 @@ function ShopPicker({
   shop: ButtonShop | null
   onShop: (shop: ButtonShop | null) => void
 }) {
-  const lookup = useCallback(
-    (search: string) => searchActuMerchants({ search }),
-    [],
-  )
   const { query, setQuery, results, isSearching, error } =
-    useDebouncedLookup<NewsMerchantOption>(lookup)
+    useActuMerchantSearch()
 
   if (shop) {
     return (

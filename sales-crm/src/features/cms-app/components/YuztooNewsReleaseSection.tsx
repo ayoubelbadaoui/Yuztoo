@@ -1,5 +1,4 @@
 import { CheckCircle2, Smartphone, UserRound, Users, X } from 'lucide-react'
-import { useCallback } from 'react'
 
 import type {
   NewsTestClient,
@@ -10,8 +9,7 @@ import {
   canPublishNewsLive,
   yuztooNewsReleaseLabels,
 } from '@/features/cms-app/domain/yuztooNews'
-import { useDebouncedLookup } from '@/features/cms-app/hooks/useDebouncedLookup'
-import { findActuTestClient } from '@/features/cms-app/services/yuztooNewsLookupService'
+import { useActuTestClientSearch } from '@/features/cms-app/hooks/useNewsLookups'
 
 type Props = {
   news: YuztooNews
@@ -205,9 +203,8 @@ function ClientFinder({
   disabled: boolean
   onPick: (client: NewsTestClient) => void
 }) {
-  const lookup = useCallback((search: string) => findActuTestClient(search), [])
   const { query, setQuery, results, isSearching, error } =
-    useDebouncedLookup<NewsTestClient>(lookup, 500)
+    useActuTestClientSearch()
   const ready = query.trim().length >= 3
 
   return (

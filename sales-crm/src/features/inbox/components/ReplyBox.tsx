@@ -2,7 +2,7 @@ import { Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 
 import type { InboxMessage } from '@/features/inbox/domain/message'
-import { replyToMessage } from '@/features/inbox/services/inboxService'
+import { useReplyToMessage } from '@/features/inbox/hooks/useReplyToMessage'
 
 type Props = {
   message: InboxMessage
@@ -23,18 +23,10 @@ function templateFor(message: InboxMessage): string {
 
 export function ReplyBox({ message, onSent }: Props) {
   const [body, setBody] = useState('')
-  const [isBusy, setIsBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { send, isBusy, error, clearError } = useReplyToMessage(message.id)
 
   const submit = async () => {
-    setIsBusy(true)
-    const { error: failure } = await replyToMessage(message.id, body)
-    setIsBusy(false)
-
-    if (failure) {
-      setError(failure.message)
-      return
-    }
+    if (!(await send(body))) return
     setBody('')
     onSent()
   }
@@ -51,7 +43,7 @@ export function ReplyBox({ message, onSent }: Props) {
         value={body}
         onChange={(event) => {
           setBody(event.target.value)
-          setError(null)
+          clearError()
         }}
         rows={4}
         placeholder={`Répondre à ${message.senderName}…`}

@@ -1,12 +1,10 @@
 import { Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
 
 import { ContractDocument } from '@/features/contracts/components/ContractDocument'
 import { SignatureProof } from '@/features/contracts/components/SignatureProof'
 import { SigningForm } from '@/features/contracts/components/SigningForm'
-import type { Contract } from '@/features/contracts/domain/contract'
 import { isSignable } from '@/features/contracts/domain/contract'
-import { getContractBySigningToken } from '@/features/contracts/services/contractService'
+import { usePublicContract } from '@/features/contracts/hooks/usePublicContract'
 import { useTheme } from '@/lib/useTheme'
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -51,15 +49,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export function PublicContractPage({ token }: { token: string }) {
-  const [contract, setContract] = useState<Contract | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    void getContractBySigningToken(token).then(({ data }) => {
-      setContract(data)
-      setIsLoading(false)
-    })
-  }, [token])
+  const { contract, setContract, isLoading } = usePublicContract(token)
 
   if (isLoading) {
     return (

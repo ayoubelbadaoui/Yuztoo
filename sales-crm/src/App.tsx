@@ -16,7 +16,7 @@ import { PublicContractPage } from '@/features/contracts/containers/PublicContra
 import { CONTRACT_PARAM } from '@/features/contracts/domain/signature'
 import { DashboardPage } from '@/features/dashboard/containers/DashboardPage'
 import { InboxPage } from '@/features/inbox/containers/InboxPage'
-import { getMessageCounts } from '@/features/inbox/services/inboxService'
+import { useUnreadCount } from '@/features/inbox/hooks/useUnreadCount'
 import { LeadsPage } from '@/features/leads/containers/LeadsPage'
 import { ChannelsPage } from '@/features/marketing/containers/ChannelsPage'
 import { ContentCalendarPage } from '@/features/marketing/containers/ContentCalendarPage'
@@ -49,7 +49,6 @@ function pageFromUrl(): string {
 
 export default function App() {
   const [activeId, setActiveId] = useState(pageFromUrl)
-  const [unread, setUnread] = useState(0)
   const {
     session,
     isLoading,
@@ -62,10 +61,7 @@ export default function App() {
     isAuthenticated,
   } = useAuth()
 
-  useEffect(() => {
-    if (!isAuthenticated) return
-    void getMessageCounts().then(({ data }) => setUnread(data?.new ?? 0))
-  }, [activeId, isAuthenticated])
+  const unread = useUnreadCount(isAuthenticated, activeId)
 
   useEffect(() => {
     const onPopState = () => setActiveId(pageFromUrl())

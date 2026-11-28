@@ -4,21 +4,19 @@ import { useState } from 'react'
 import type { Invoice } from '@/features/billing/domain/invoice'
 import { DunningTable } from '@/features/billing/components/DunningTable'
 import { useOutstandingInvoices } from '@/features/billing/hooks/useBilling'
-import {
-  markInvoicePaid,
-  retryPayment,
-} from '@/features/billing/services/billingService'
+import { useDunningActions } from '@/features/billing/hooks/useDunningActions'
 import { formatEuro } from '@/lib/money'
 
 export function DunningPage() {
   const { data: invoices, error, isLoading, reload } = useOutstandingInvoices()
+  const { markPaid, retry } = useDunningActions()
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const run = async (invoice: Invoice, action: 'paid' | 'retry') => {
     setBusyId(invoice.id)
     await (action === 'paid'
-      ? markInvoicePaid(invoice.id)
-      : retryPayment(invoice.id))
+      ? markPaid(invoice.id)
+      : retry(invoice.id))
     setBusyId(null)
     await reload()
   }

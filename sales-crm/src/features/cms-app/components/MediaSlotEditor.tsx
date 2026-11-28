@@ -12,7 +12,7 @@ import {
   coverPreviewStyle,
   type NaturalSize,
 } from '@/features/cms-app/components/mediaCropMath'
-import { cropImageToSlot } from '@/features/cms-app/services/cmsMediaService'
+import { useSlotCrop } from '@/features/cms-app/hooks/useSlotCrop'
 
 type Props = {
   slot: MediaSlotState
@@ -27,6 +27,7 @@ type Props = {
 
 /** Aspect-locked pan crop: zoom + offset within source image. */
 export function MediaSlotEditor({ slot, onClose, onSave, onReset }: Props) {
+  const { cropToSlot } = useSlotCrop()
   const fileRef = useRef<HTMLInputElement>(null)
   const [sourceUrl, setSourceUrl] = useState<string | null>(null)
   const [sourceFile, setSourceFile] = useState<File | null>(null)
@@ -95,7 +96,7 @@ export function MediaSlotEditor({ slot, onClose, onSave, onReset }: Props) {
     }
     setIsSaving(true)
     setError(null)
-    const { data, error: failure } = await cropImageToSlot(
+    const { data, error: failure } = await cropToSlot(
       sourceFile,
       slot,
       cropWindow,

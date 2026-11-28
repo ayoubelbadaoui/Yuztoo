@@ -4,13 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Combobox } from '@/components/ui/Combobox'
 import { Field } from '@/components/ui/Field'
 import { quoteOptions } from '@/features/quotes/components/quoteOptions'
-import {
-  createContractFromQuote,
-  getContractableQuotes,
-} from '@/features/contracts/services/contractService'
+import { useNewContract } from '@/features/contracts/hooks/useNewContract'
 import { plans } from '@/features/quotes/domain/catalog'
 import { computeTotals } from '@/features/quotes/domain/pricing'
-import type { Quote } from '@/features/quotes/domain/quote'
 import { formatEuro } from '@/lib/money'
 
 type Props = {
@@ -19,14 +15,10 @@ type Props = {
 }
 
 export function NewContractPanel({ onClose, onCreated }: Props) {
-  const [quotes, setQuotes] = useState<Quote[]>([])
+  const { quotes, createFromQuote } = useNewContract()
   const [quoteId, setQuoteId] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    void getContractableQuotes().then(({ data }) => setQuotes(data ?? []))
-  }, [])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -46,7 +38,7 @@ export function NewContractPanel({ onClose, onCreated }: Props) {
     }
 
     setIsBusy(true)
-    const { error: failure } = await createContractFromQuote(selected.id)
+    const { error: failure } = await createFromQuote(selected.id)
     setIsBusy(false)
 
     if (failure) {

@@ -13,10 +13,7 @@ import {
   remainingWindowLabel,
 } from '@/features/whatsapp/domain/conversation'
 import type { WaTemplate } from '@/features/whatsapp/domain/template'
-import {
-  sendTemplate,
-  sendText,
-} from '@/features/whatsapp/services/whatsappService'
+import { useWhatsappSend } from '@/features/whatsapp/hooks/useWhatsappSend'
 
 type Props = {
   conversation: WaConversation
@@ -31,6 +28,7 @@ export function ChatThread({
   templates,
   onSent,
 }: Props) {
+  const { sendText, sendTemplate } = useWhatsappSend()
   const [body, setBody] = useState('')
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)

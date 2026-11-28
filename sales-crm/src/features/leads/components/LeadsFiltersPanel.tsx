@@ -1,9 +1,8 @@
 import { X } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
-import type { MultiSearchOption } from '@/components/ui/MultiSearchSelect'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import {
   leadSourceLabels,
@@ -12,14 +11,13 @@ import {
 } from '@/features/leads/domain/lead'
 import type {
   LeadEnumFacets,
-  LeadFacetField,
   LeadListFilters,
 } from '@/features/leads/domain/leadFilters'
 import {
   countActiveFilters,
   emptyLeadFilters,
 } from '@/features/leads/domain/leadFilters'
-import { searchLeadFacetValues } from '@/features/leads/services/leadService'
+import { useLeadFacetLoaders } from '@/features/leads/hooks/useLeadFacetLoaders'
 
 type Props = {
   open: boolean
@@ -104,27 +102,8 @@ export function LeadsFiltersPanel({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const loadFacet = useCallback(
-    (field: LeadFacetField) => async (query: string) => {
-      if (!workspaceId) return [] as MultiSearchOption[]
-      const { data } = await searchLeadFacetValues(workspaceId, field, query)
-      return (data ?? []).map((value) => ({ id: value, label: value }))
-    },
-    [workspaceId],
-  )
-
-  const loadTrades = useCallback(
-    (query: string) => loadFacet('trade')(query),
-    [loadFacet],
-  )
-  const loadCities = useCallback(
-    (query: string) => loadFacet('city')(query),
-    [loadFacet],
-  )
-  const loadOwners = useCallback(
-    (query: string) => loadFacet('owner')(query),
-    [loadFacet],
-  )
+  const { loadTrades, loadCities, loadOwners } =
+    useLeadFacetLoaders(workspaceId)
 
   if (!open) return null
 

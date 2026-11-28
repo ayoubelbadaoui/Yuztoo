@@ -11,10 +11,7 @@ import {
   messageStatusLabels,
   relativeTime,
 } from '@/features/inbox/domain/message'
-import {
-  convertToLead,
-  setMessageStatus,
-} from '@/features/inbox/services/inboxService'
+import { useMessageActions } from '@/features/inbox/hooks/useMessageActions'
 
 type Props = {
   message: InboxMessage
@@ -27,6 +24,7 @@ const actionButton =
 export function MessageView({ message, onChanged }: Props) {
   const { session } = useAuth()
   const workspaceId = session?.activeWorkspaceId ?? null
+  const { convertToLead, setStatus } = useMessageActions()
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,7 +38,7 @@ export function MessageView({ message, onChanged }: Props) {
     const { error: failure } =
       action === 'lead'
         ? await convertToLead(message.id, workspaceId!)
-        : await setMessageStatus(
+        : await setStatus(
             message.id,
             action === 'handled' ? 'handled' : 'archived',
           )

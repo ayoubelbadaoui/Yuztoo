@@ -1,5 +1,5 @@
 import type { Appointment } from '@/features/calendar/domain/appointment'
-import { addDays, isSameDay, startOfDay } from '@/features/calendar/domain/appointment'
+import { addDays, startOfDay } from '@/features/calendar/domain/appointment'
 import { mockAppointments } from '@/features/calendar/services/appointmentData'
 
 type Result<T> = { data: T | null; error: Error | null }
@@ -32,20 +32,4 @@ export async function getAppointmentsForDay(
   day: Date,
 ): Promise<Result<Appointment[]>> {
   return getAppointmentsBetween(startOfDay(day), addDays(startOfDay(day), 1))
-}
-
-export function groupByDay(
-  appointments: Appointment[],
-  days: Date[],
-): Map<string, Appointment[]> {
-  const grouped = new Map<string, Appointment[]>()
-  for (const day of days) {
-    grouped.set(
-      day.toDateString(),
-      appointments.filter((appointment) =>
-        isSameDay(new Date(appointment.start), day),
-      ),
-    )
-  }
-  return grouped
 }

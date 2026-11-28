@@ -13,10 +13,7 @@ import {
   formatFollowers,
 } from '@/features/marketing/domain/channel'
 import { useChannels } from '@/features/marketing/hooks/useMarketing'
-import {
-  disconnectChannel,
-  startMetaConnect,
-} from '@/features/marketing/services/metaConnectService'
+import { useChannelConnect } from '@/features/marketing/hooks/useChannelConnect'
 
 function ChannelCard({
   channel,
@@ -113,6 +110,7 @@ function ChannelCard({
 export function ChannelsPage() {
   const { session } = useAuth()
   const { channels, isLoading, reload } = useChannels()
+  const { startMetaConnect, disconnectChannel } = useChannelConnect()
   const [connectError, setConnectError] = useState<string | null>(null)
   const [isConnecting, setIsConnecting] = useState(false)
   const yuztoo = channels.filter((channel) => channel.owner === 'yuztoo')

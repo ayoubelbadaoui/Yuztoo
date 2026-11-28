@@ -8,7 +8,7 @@ import { QuoteBuilderPanel } from '@/features/quotes/components/QuoteBuilderPane
 import { QuotesTable } from '@/features/quotes/components/QuotesTable'
 import type { QuoteFilter } from '@/features/quotes/hooks/useQuotes'
 import { useQuotes } from '@/features/quotes/hooks/useQuotes'
-import { quoteAmount } from '@/features/quotes/services/quoteService'
+import { quoteAmount } from '@/features/quotes/domain/pricing'
 
 const filters: QuoteFilter[] = ['all', 'draft', 'sent', 'accepted', 'refused']
 

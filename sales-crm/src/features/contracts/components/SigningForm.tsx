@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { Field, controlClass } from '@/components/ui/Field'
 import { SignaturePad } from '@/features/contracts/components/SignaturePad'
 import type { Contract } from '@/features/contracts/domain/contract'
+import { useSignContract } from '@/features/contracts/hooks/useSignContract'
 import { useSignaturePad } from '@/features/contracts/hooks/useSignaturePad'
-import { signContract } from '@/features/contracts/services/contractService'
 
 type Props = {
   token: string
@@ -16,23 +16,15 @@ export function SigningForm({ token, onSigned }: Props) {
   const [signerName, setSignerName] = useState('')
   const [signerEmail, setSignerEmail] = useState('')
   const [hasRead, setHasRead] = useState(false)
-  const [isBusy, setIsBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { sign, isBusy, error, clearError } = useSignContract(token)
 
   const submit = async () => {
-    setIsBusy(true)
-    const { data, error: failure } = await signContract(token, {
+    const contract = await sign({
       signerName,
       signerEmail,
       strokeDataUrl: pad.toDataUrl(),
     })
-    setIsBusy(false)
-
-    if (failure || !data) {
-      setError(failure?.message ?? 'La signature a échoué')
-      return
-    }
-    onSigned(data)
+    if (contract) onSigned(contract)
   }
 
   const canSubmit = hasRead && !pad.isEmpty && signerName && signerEmail
@@ -62,7 +54,7 @@ export function SigningForm({ token, onSigned }: Props) {
             value={signerName}
             onChange={(event) => {
               setSignerName(event.target.value)
-              setError(null)
+              clearError()
             }}
             placeholder="Prénom Nom"
             className={controlClass}
@@ -76,7 +68,7 @@ export function SigningForm({ token, onSigned }: Props) {
             value={signerEmail}
             onChange={(event) => {
               setSignerEmail(event.target.value)
-              setError(null)
+              clearError()
             }}
             placeholder="vous@exemple.fr"
             className={controlClass}

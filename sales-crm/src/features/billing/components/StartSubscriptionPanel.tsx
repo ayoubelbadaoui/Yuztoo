@@ -6,12 +6,8 @@ import { Field, controlClass } from '@/components/ui/Field'
 import { quoteOptions } from '@/features/quotes/components/quoteOptions'
 import type { PaymentMethod } from '@/features/billing/domain/subscription'
 import { paymentMethodLabels } from '@/features/billing/domain/subscription'
-import {
-  getStartableQuotes,
-  startSubscriptionFromQuote,
-} from '@/features/billing/services/billingService'
+import { useStartSubscription } from '@/features/billing/hooks/useStartSubscription'
 import { computeTotals } from '@/features/quotes/domain/pricing'
-import type { Quote } from '@/features/quotes/domain/quote'
 import { formatEuro } from '@/lib/money'
 
 type Props = {
@@ -20,16 +16,12 @@ type Props = {
 }
 
 export function StartSubscriptionPanel({ onClose, onStarted }: Props) {
-  const [quotes, setQuotes] = useState<Quote[]>([])
+  const { quotes, startFromQuote } = useStartSubscription()
   const [quoteId, setQuoteId] = useState('')
   const [billingDay, setBillingDay] = useState('5')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('sepa')
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    void getStartableQuotes().then(({ data }) => setQuotes(data ?? []))
-  }, [])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -49,7 +41,7 @@ export function StartSubscriptionPanel({ onClose, onStarted }: Props) {
     }
 
     setIsSaving(true)
-    const { error: failure } = await startSubscriptionFromQuote(selected.id, {
+    const { error: failure } = await startFromQuote(selected.id, {
       billingDay: Number(billingDay),
       paymentMethod,
     })

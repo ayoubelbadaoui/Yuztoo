@@ -1,13 +1,12 @@
 import { BadgeCheck, Check, MapPin, Moon, ShieldCheck, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { useTheme } from '@/lib/useTheme'
 import { formatEuro, plans } from '@/features/quotes/domain/catalog'
 import { computeTotals } from '@/features/quotes/domain/pricing'
-import type { Quote } from '@/features/quotes/domain/quote'
 import { formatQuoteDate } from '@/features/quotes/domain/quote'
 import { QuoteLineItems } from '@/features/quotes/components/QuoteLineItems'
-import { getQuoteByShareToken } from '@/features/quotes/services/quoteService'
+import { usePublicQuote } from '@/features/quotes/hooks/usePublicQuote'
 
 const trustPoints = [
   { icon: ShieldCheck, label: 'Aucune commission sur vos ventes' },
@@ -17,16 +16,8 @@ const trustPoints = [
 
 export function PublicQuotePage({ token }: { token: string }) {
   const { theme, toggleTheme } = useTheme()
-  const [quote, setQuote] = useState<Quote | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const { quote, isLoading } = usePublicQuote(token)
   const [isAccepted, setIsAccepted] = useState(false)
-
-  useEffect(() => {
-    void getQuoteByShareToken(token).then(({ data }) => {
-      setQuote(data)
-      setIsLoading(false)
-    })
-  }, [token])
 
   if (isLoading) {
     return (

@@ -1,3 +1,5 @@
+import { isSameDay } from '@/lib/dates'
+
 export type AppointmentKind = 'call' | 'meeting' | 'demo' | 'followup'
 
 export type Appointment = {
@@ -41,4 +43,21 @@ export function endOf(appointment: Appointment): Date {
   return new Date(
     new Date(appointment.start).getTime() + appointment.durationMin * 60_000,
   )
+}
+
+/** Appointments of each visible day, keyed by `toDateString()`. */
+export function groupByDay(
+  appointments: Appointment[],
+  days: Date[],
+): Map<string, Appointment[]> {
+  const grouped = new Map<string, Appointment[]>()
+  for (const day of days) {
+    grouped.set(
+      day.toDateString(),
+      appointments.filter((appointment) =>
+        isSameDay(new Date(appointment.start), day),
+      ),
+    )
+  }
+  return grouped
 }

@@ -7,7 +7,7 @@ import { PostComments } from '@/features/marketing/components/PostComments'
 import { PostPreview } from '@/features/marketing/components/PostPreview'
 import type { Channel } from '@/features/marketing/domain/channel'
 import { networkMixLabel } from '@/features/marketing/domain/channel'
-import type { Post, PostRun } from '@/features/marketing/domain/post'
+import type { Post } from '@/features/marketing/domain/post'
 import {
   failedCount,
   formatCount,
@@ -17,12 +17,7 @@ import {
   publishedCount,
 } from '@/features/marketing/domain/post'
 import { recurrenceFreqLabels } from '@/features/marketing/domain/recurrence'
-import {
-  cancelPost,
-  getPostRuns,
-  publishNow,
-  retryFailedTargets,
-} from '@/features/marketing/services/marketingService'
+import { usePostActions } from '@/features/marketing/hooks/usePostActions'
 
 type Props = {
   post: Post
@@ -36,7 +31,8 @@ export function PostDetailPanel({ post, channels, onClose, onChanged }: Props) {
   const workspaceId = session?.activeWorkspaceId ?? null
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [runs, setRuns] = useState<PostRun[]>([])
+  const { runs, publishNow, retryFailedTargets, cancelPost } =
+    usePostActions(post.id)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -45,16 +41,6 @@ export function PostDetailPanel({ post, channels, onClose, onChanged }: Props) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose])
-
-  useEffect(() => {
-    let cancelled = false
-    void getPostRuns(post.id).then(({ data }) => {
-      if (!cancelled) setRuns(data ?? [])
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [post.id])
 
   const targetChannels = post.targets
     .map((target) =>

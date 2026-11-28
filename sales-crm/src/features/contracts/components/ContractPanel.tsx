@@ -8,10 +8,7 @@ import { SigningLinkButtons } from '@/features/contracts/components/SigningLinkB
 import type { Contract } from '@/features/contracts/domain/contract'
 import { formatContractDate } from '@/features/contracts/domain/contract'
 import { templateNotice } from '@/features/contracts/domain/contractTemplate'
-import {
-  declineContract,
-  sendContract,
-} from '@/features/contracts/services/contractService'
+import { useContractActions } from '@/features/contracts/hooks/useContractActions'
 
 type Props = {
   contract: Contract
@@ -20,6 +17,7 @@ type Props = {
 }
 
 export function ContractPanel({ contract, onClose, onChanged }: Props) {
+  const { send, decline } = useContractActions()
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,8 +33,8 @@ export function ContractPanel({ contract, onClose, onChanged }: Props) {
     setIsBusy(true)
     const { error: failure } =
       action === 'send'
-        ? await sendContract(contract.id)
-        : await declineContract(contract.id)
+        ? await send(contract.id)
+        : await decline(contract.id)
     setIsBusy(false)
 
     if (failure) {

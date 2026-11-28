@@ -1,9 +1,9 @@
 import { Link2, Search, UserPlus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import type { Lead, LeadType } from '@/features/leads/domain/lead'
+import type { LeadType } from '@/features/leads/domain/lead'
 import { leadTypeLabels } from '@/features/leads/domain/lead'
-import { searchLeads } from '@/features/leads/services/leadService'
+import { useLeadSearch } from '@/features/leads/hooks/useLeadSearch'
 
 type Props = {
   workspaceId: string
@@ -25,8 +25,7 @@ export function AttachLeadMenu({
   const titleId = useId()
   const root = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState(personName)
-  const [results, setResults] = useState<Lead[]>([])
-  const [isSearching, setIsSearching] = useState(false)
+  const { results, isSearching } = useLeadSearch(workspaceId, query)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -42,22 +41,6 @@ export function AttachLeadMenu({
       document.removeEventListener('pointerdown', onPointer)
     }
   }, [onClose])
-
-  useEffect(() => {
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      setIsSearching(true)
-      void searchLeads(workspaceId, query, 8).then(({ data }) => {
-        if (cancelled) return
-        setResults(data ?? [])
-        setIsSearching(false)
-      })
-    }, 280)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [query, workspaceId])
 
   return (
     <div

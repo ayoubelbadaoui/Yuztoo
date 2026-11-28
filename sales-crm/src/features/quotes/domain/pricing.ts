@@ -60,3 +60,8 @@ export function computeTotals(input: PricingInput): QuoteTotals {
     grandTotal: recurringTotal + nfcOneOff,
   }
 }
+
+/** Montant signé d'un devis, calculé à la volée depuis la grille tarifaire. */
+export function quoteAmount(quote: PricingInput): number {
+  return computeTotals(quote).grandTotal
+}

@@ -1,5 +1,4 @@
 import type { Quote, QuoteStatus } from '@/features/quotes/domain/quote'
-import { computeTotals } from '@/features/quotes/domain/pricing'
 import { shareTokenFor } from '@/features/quotes/domain/share'
 import { mockQuotes, saveQuotes } from '@/features/quotes/services/quoteData'
 
@@ -109,9 +108,4 @@ export async function getQuoteByShareToken(
   } catch (error) {
     return { data: null, error: error as Error }
   }
-}
-
-/** Montant signé d'un devis, calculé à la volée depuis la grille tarifaire. */
-export function quoteAmount(quote: Quote): number {
-  return computeTotals(quote).grandTotal
 }

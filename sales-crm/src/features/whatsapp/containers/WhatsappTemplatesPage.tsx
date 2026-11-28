@@ -1,5 +1,4 @@
 import { Plus, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui/Badge'
 import type { BadgeTone } from '@/components/ui/Badge'
@@ -16,7 +15,7 @@ import {
   variableCount,
 } from '@/features/whatsapp/domain/template'
 import { useTemplates } from '@/features/whatsapp/hooks/useWhatsapp'
-import { getNumbers } from '@/features/whatsapp/services/whatsappService'
+import { useWhatsappNumbers } from '@/features/whatsapp/hooks/useWhatsappNumbers'
 import { formatPhone } from '@/features/whatsapp/domain/conversation'
 
 const tones: Record<TemplateStatus, BadgeTone> = {
@@ -65,11 +64,7 @@ function NumberCard({ number }: { number: WaNumber }) {
 
 export function WhatsappTemplatesPage() {
   const { templates, isLoading } = useTemplates()
-  const [numbers, setNumbers] = useState<WaNumber[]>([])
-
-  useEffect(() => {
-    void getNumbers().then(({ data }) => setNumbers(data ?? []))
-  }, [])
+  const numbers = useWhatsappNumbers()
 
   return (
     <div className="flex flex-col gap-4">
