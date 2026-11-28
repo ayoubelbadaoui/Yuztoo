@@ -1,0 +1,13 @@
+# Code generation is opt-in per file: list every Freezed model here.
+# Without this, build_runner runs freezed/json_serializable/mockito over all
+# ~640 Dart files (10+ minutes); with it a build takes seconds.
+targets:
+  $default:
+    builders:
+      freezed:
+        generate_for:
+          - lib/feature/promotions/domain/entities/promotion.dart
+      json_serializable:
+        enabled: false
+      mockito|mockBuilder:
+        enabled: false

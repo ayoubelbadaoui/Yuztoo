@@ -40,6 +40,28 @@ class PromotionDto {
   final String? targetZoneLabel;
   final int estimatedReach;
 
+  /// Every persisted field of [p]. Single mapping used by create and update
+  /// so no field is silently dropped (e.g. `target_scope`) or reset
+  /// (e.g. `estimated_reach` → 0). [Promotion.imagePath] is local-only and
+  /// [Promotion.viewCount] is server-incremented: neither is written.
+  factory PromotionDto.fromDomain(Promotion p) => PromotionDto(
+        id: p.id,
+        merchantId: p.merchantId,
+        title: p.title,
+        subtitle: p.subtitle,
+        dateFrom: p.dateFrom,
+        dateTo: p.dateTo,
+        clientType: p.selectedClientType.value,
+        isOnline: p.isOnline,
+        imageUrl: p.imageUrl,
+        viewCount: p.viewCount,
+        targetSegments: p.targetSegments,
+        diffusionZone: p.diffusionZone?.value,
+        targetScope: p.targetScope,
+        targetZoneLabel: p.targetZoneLabel,
+        estimatedReach: p.estimatedReach,
+      );
+
   static PromotionDto? fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
     String merchantId,

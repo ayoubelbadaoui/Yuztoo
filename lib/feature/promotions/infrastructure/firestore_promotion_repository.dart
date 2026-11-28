@@ -54,19 +54,7 @@ class FirestorePromotionRepository implements PromotionRepository {
         merchantId: merchantId,
         imageUrl: null,
       );
-      final dto = PromotionDto(
-        id: id,
-        merchantId: merchantId,
-        title: promo.title,
-        subtitle: promo.subtitle,
-        dateFrom: promo.dateFrom,
-        dateTo: promo.dateTo,
-        clientType: promo.selectedClientType.value,
-        isOnline: promo.isOnline,
-        imageUrl: null,
-        targetSegments: promo.targetSegments,
-        diffusionZone: promo.diffusionZone?.value,
-      );
+      final dto = PromotionDto.fromDomain(promo);
       await ref.set(dto.toFirestore());
 
       // 2) Attach image via the same upload + update path as [update].
@@ -250,19 +238,7 @@ class FirestorePromotionRepository implements PromotionRepository {
 
       final updated = promotion.copyWith(imageUrl: imageUrl);
       final ref = _promotionsRef(updated.merchantId).doc(updated.id);
-      final dto = PromotionDto(
-        id: updated.id,
-        merchantId: updated.merchantId,
-        title: updated.title,
-        subtitle: updated.subtitle,
-        dateFrom: updated.dateFrom,
-        dateTo: updated.dateTo,
-        clientType: updated.selectedClientType.value,
-        isOnline: updated.isOnline,
-        imageUrl: updated.imageUrl,
-        targetSegments: updated.targetSegments,
-        diffusionZone: updated.diffusionZone?.value,
-      );
+      final dto = PromotionDto.fromDomain(updated);
       await ref.update(dto.toFirestore());
 
       LoggerService.logInfo(
