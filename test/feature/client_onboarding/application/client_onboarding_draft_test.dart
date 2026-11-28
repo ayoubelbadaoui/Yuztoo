@@ -8,6 +8,7 @@ import 'package:flutter_yuztoo/feature/auth/core/domain/entities/auth_user.dart'
 import 'package:flutter_yuztoo/feature/client_onboarding/application/client_onboarding_draft.dart';
 import 'package:flutter_yuztoo/feature/client_onboarding/presentation/client_onboarding_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_yuztoo/feature/client_onboarding/infrastructure/shared_prefs_client_onboarding_draft_store.dart';
 
 const _user = AuthUser(
   id: 'u1',
@@ -80,13 +81,13 @@ void main() {
     test('corrupt data → no draft (fresh start), never a crash', () async {
       SharedPreferences.setMockInitialValues(
           {'client_onboarding_draft_u1': '{not json'});
-      expect(await ClientOnboardingDraftStore.load('u1'), isNull);
+      expect(await const SharedPrefsClientOnboardingDraftStore().load('u1'), isNull);
       expect(ClientOnboardingDraft.fromJson('nope'), isNull);
       expect(ClientOnboardingDraft.fromJson({'step': 'x'}), isNull);
     });
 
     test('a purged photo file is dropped, the rest is kept', () async {
-      await ClientOnboardingDraftStore.save(
+      await const SharedPrefsClientOnboardingDraftStore().save(
         'u1',
         const ClientOnboardingDraft(
           step: 4,
@@ -95,22 +96,22 @@ void main() {
           localImagePath: '/does/not/exist.jpg',
         ),
       );
-      final draft = await ClientOnboardingDraftStore.load('u1');
+      final draft = await const SharedPrefsClientOnboardingDraftStore().load('u1');
       expect(draft?.localImagePath, isNull);
       expect(draft?.firstName, 'A');
     });
 
     test('drafts are per account', () async {
-      await ClientOnboardingDraftStore.save(
+      await const SharedPrefsClientOnboardingDraftStore().save(
           'alice', const ClientOnboardingDraft(step: 3));
-      expect(await ClientOnboardingDraftStore.load('bob'), isNull);
+      expect(await const SharedPrefsClientOnboardingDraftStore().load('bob'), isNull);
     });
   });
 
   group('ClientOnboardingScreen resume', () {
     testWidgets('app killed on the city step → reopens on the city step '
         'with the name kept', (tester) async {
-      await ClientOnboardingDraftStore.save(
+      await const SharedPrefsClientOnboardingDraftStore().save(
         'u1',
         const ClientOnboardingDraft(
           step: 3,
@@ -154,7 +155,7 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 100)));
 
       final draft = await tester
-          .runAsync(() => ClientOnboardingDraftStore.load('u1'));
+          .runAsync(() => const SharedPrefsClientOnboardingDraftStore().load('u1'));
       expect(draft?.step, 2, reason: 'now on the date-of-birth step');
       expect(draft?.firstName, 'Sara');
       expect(draft?.lastName, 'Test');

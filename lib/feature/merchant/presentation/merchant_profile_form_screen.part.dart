@@ -254,7 +254,7 @@ extension _MerchantProfileFormScreenActions on _MerchantProfileFormScreenState {
     if (firestoreSuccess) {
       unawaited(OnboardingCompletionCache.markCompleted('merchant', userId));
       _draftClosed = true;
-      unawaited(MerchantOnboardingDraftStore.clear(userId));
+      unawaited(ref.read(merchantOnboardingDraftStoreProvider).clear(userId));
     }
 
     if (!firestoreSuccess) {

@@ -6,6 +6,7 @@ import 'package:flutter_yuztoo/feature/merchant_onboarding/application/merchant_
 import 'package:flutter_yuztoo/feature/merchant_onboarding/application/onboarding_flow_provider.dart';
 import 'package:flutter_yuztoo/feature/merchant_onboarding/presentation/onboarding_flow_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_yuztoo/feature/merchant_onboarding/infrastructure/shared_prefs_merchant_onboarding_draft_store.dart';
 
 MerchantOnboardingData _full() => MerchantOnboardingData(
       ownerFirstName: 'Sara',
@@ -37,11 +38,11 @@ void main() {
 
   group('MerchantOnboardingDraftStore', () {
     test('save → load keeps every field and the step', () async {
-      await MerchantOnboardingDraftStore.save(
+      await const SharedPrefsMerchantOnboardingDraftStore().save(
         'm1',
         MerchantOnboardingDraft(data: _full(), step: 6, skipPersonalInfo: false),
       );
-      final draft = await MerchantOnboardingDraftStore.load('m1');
+      final draft = await const SharedPrefsMerchantOnboardingDraftStore().load('m1');
       expect(draft, isNotNull);
       final d = draft!.data;
       expect(draft.step, 6);
@@ -70,7 +71,7 @@ void main() {
     });
 
     test('purged logo / cover files are dropped, the rest is kept', () async {
-      await MerchantOnboardingDraftStore.save(
+      await const SharedPrefsMerchantOnboardingDraftStore().save(
         'm1',
         const MerchantOnboardingDraft(
           data: MerchantOnboardingData(
@@ -82,7 +83,7 @@ void main() {
           skipPersonalInfo: false,
         ),
       );
-      final d = (await MerchantOnboardingDraftStore.load('m1'))!.data;
+      final d = (await const SharedPrefsMerchantOnboardingDraftStore().load('m1'))!.data;
       expect(d.imagePath, isNull);
       expect(d.bannerImagePath, isNull);
       expect(d.fullName, 'X');
@@ -91,18 +92,18 @@ void main() {
     test('corrupt or foreign data → fresh start, never a crash', () async {
       SharedPreferences.setMockInitialValues(
           {'merchant_onboarding_draft_m1': '{broken'});
-      expect(await MerchantOnboardingDraftStore.load('m1'), isNull);
+      expect(await const SharedPrefsMerchantOnboardingDraftStore().load('m1'), isNull);
       SharedPreferences.setMockInitialValues(
           {'merchant_onboarding_draft_m1': '{"step":"3","data":1}'});
-      expect(await MerchantOnboardingDraftStore.load('m1'), isNull);
+      expect(await const SharedPrefsMerchantOnboardingDraftStore().load('m1'), isNull);
     });
 
     test('per account, and cleared after the shop is created', () async {
-      await MerchantOnboardingDraftStore.save('alice',
+      await const SharedPrefsMerchantOnboardingDraftStore().save('alice',
           MerchantOnboardingDraft(data: _full(), step: 2, skipPersonalInfo: false));
-      expect(await MerchantOnboardingDraftStore.load('bob'), isNull);
-      await MerchantOnboardingDraftStore.clear('alice');
-      expect(await MerchantOnboardingDraftStore.load('alice'), isNull);
+      expect(await const SharedPrefsMerchantOnboardingDraftStore().load('bob'), isNull);
+      await const SharedPrefsMerchantOnboardingDraftStore().clear('alice');
+      expect(await const SharedPrefsMerchantOnboardingDraftStore().load('alice'), isNull);
     });
   });
 

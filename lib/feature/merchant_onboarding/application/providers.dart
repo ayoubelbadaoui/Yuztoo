@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../infrastructure/shared_prefs_merchant_onboarding_draft_store.dart';
+import 'merchant_onboarding_draft.dart';
+
 export '../../auth/core/application/providers.dart'
     show
         authStateProvider,
@@ -24,3 +27,8 @@ final selectedMerchantCategoryIdProvider = StateProvider<String?>((ref) => null)
 final selectedMerchantSubcategoryTitleProvider =
     StateProvider<String?>((ref) => null);
 
+/// Device storage for the merchant wizard draft (overridable in tests).
+final merchantOnboardingDraftStoreProvider =
+    Provider<MerchantOnboardingDraftStore>(
+  (ref) => const SharedPrefsMerchantOnboardingDraftStore(),
+);

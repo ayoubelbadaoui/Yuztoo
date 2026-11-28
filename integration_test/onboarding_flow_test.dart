@@ -18,7 +18,13 @@ import 'package:flutter_yuztoo/feature/auth/core/application/state/auth_state.da
 import 'package:flutter_yuztoo/feature/auth/core/domain/entities/auth_user.dart';
 import 'package:flutter_yuztoo/feature/auth/core/domain/repositories/user_repository.dart';
 import 'package:flutter_yuztoo/feature/auth/core/infrastructure/user_repository_provider.dart';
+import 'package:flutter_yuztoo/feature/client_onboarding/application/client_onboarding_draft.dart';
+import 'package:flutter_yuztoo/feature/client_onboarding/application/providers.dart'
+    show clientOnboardingDraftStoreProvider;
 import 'package:flutter_yuztoo/feature/client_onboarding/presentation/client_onboarding_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_onboarding/application/merchant_onboarding_draft.dart';
+import 'package:flutter_yuztoo/feature/merchant_onboarding/application/providers.dart'
+    show merchantOnboardingDraftStoreProvider;
 import 'package:flutter_yuztoo/feature/merchant_onboarding/presentation/onboarding_flow_screen.dart';
 
 const _clientUser = AuthUser(
@@ -58,6 +64,31 @@ class _RecordingUserRepository implements UserRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Each test case gets its own empty draft store: the app's real store keeps
+/// one draft per account on the device, which made later cases resume where
+/// an earlier one stopped (W01 finding, fixed in W07).
+class _MemoryClientDrafts implements ClientOnboardingDraftStore {
+  final _drafts = <String, ClientOnboardingDraft>{};
+  @override
+  Future<ClientOnboardingDraft?> load(String uid) async => _drafts[uid];
+  @override
+  Future<void> save(String uid, ClientOnboardingDraft draft) async =>
+      _drafts[uid] = draft;
+  @override
+  Future<void> clear(String uid) async => _drafts.remove(uid);
+}
+
+class _MemoryMerchantDrafts implements MerchantOnboardingDraftStore {
+  final _drafts = <String, MerchantOnboardingDraft>{};
+  @override
+  Future<MerchantOnboardingDraft?> load(String uid) async => _drafts[uid];
+  @override
+  Future<void> save(String uid, MerchantOnboardingDraft draft) async =>
+      _drafts[uid] = draft;
+  @override
+  Future<void> clear(String uid) async => _drafts.remove(uid);
+}
+
 /// Pumps until [finder] shows up (real network), or fails after [timeout].
 Future<void> pumpUntilFound(
   WidgetTester tester,
@@ -82,6 +113,8 @@ Future<_RecordingUserRepository> pumpClientOnboarding(
       overrides: [
         authStateProvider.overrideWith((ref) => const Authenticated(_clientUser)),
         userRepositoryProvider.overrideWithValue(repo),
+        clientOnboardingDraftStoreProvider
+            .overrideWithValue(_MemoryClientDrafts()),
       ],
       child: MaterialApp(home: ClientOnboardingScreen(onComplete: onComplete)),
     ),
@@ -215,6 +248,10 @@ void main() {
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            merchantOnboardingDraftStoreProvider
+                .overrideWithValue(_MemoryMerchantDrafts()),
+          ],
           child: MaterialApp(
             home: MerchantOnboardingFlowScreen(
               onBack: () {},

@@ -13,6 +13,8 @@ import '../infrastructure/merchant_city_resolution.dart';
 import '../../auth/core/application/onboarding_completion_cache.dart';
 import '../../auth/core/application/providers.dart' as auth_providers;
 import '../../merchant_onboarding/application/merchant_onboarding_draft.dart';
+import '../../merchant_onboarding/application/providers.dart'
+    show merchantOnboardingDraftStoreProvider;
 import '../../merchant_onboarding/application/onboarding_flow_provider.dart';
 import '../../merchant_onboarding/application/screens.dart';
 import '../../merchant_onboarding/application/skip_personal_info_resolution.dart';
@@ -74,7 +76,7 @@ class _MerchantProfileFormScreenState
   void _saveDraft(MerchantOnboardingData data) {
     final uid = _draftUid;
     if (uid == null || _draftClosed || !_basicsResolved) return;
-    MerchantOnboardingDraftStore.save(
+    ref.read(merchantOnboardingDraftStoreProvider).save(
       uid,
       MerchantOnboardingDraft(
         data: data,
@@ -170,7 +172,7 @@ class _MerchantProfileFormScreenState
     }
 
     // A saved wizard (app killed mid-onboarding) wins over cache / basics.
-    final draft = await MerchantOnboardingDraftStore.load(userId);
+    final draft = await ref.read(merchantOnboardingDraftStoreProvider).load(userId);
     if (!mounted) return;
     if (draft != null) notifier.restore(draft.data);
 

@@ -31,6 +31,7 @@ import '../../merchant_onboarding/application/widgets.dart';
 import '../../merchant_onboarding/presentation/widgets/merchant_onboarding_colors.dart';
 import '../../storage/application/providers.dart' as storage_providers;
 import '../application/client_onboarding_draft.dart';
+import '../application/providers.dart' show clientOnboardingDraftStoreProvider;
 import '../../auth/signup/presentation/widgets/city_selection_modal.dart';
 
 part 'client_onboarding_screen.part.dart';
@@ -117,7 +118,7 @@ class _ClientOnboardingScreenState
   /// App killed / phone restarted mid-onboarding: resume where the client
   /// left off instead of « Bienvenue » with empty fields.
   Future<void> _restoreDraft(String uid) async {
-    final draft = await ClientOnboardingDraftStore.load(uid);
+    final draft = await ref.read(clientOnboardingDraftStoreProvider).load(uid);
     if (draft == null || !mounted || _isSaving) return;
     final resumeAt = draft.resumeStep(_totalSteps - 1);
     setState(() {
@@ -175,7 +176,7 @@ class _ClientOnboardingScreenState
   void _saveDraft() {
     final authState = ref.read(authStateProvider);
     if (authState is! Authenticated) return;
-    unawaited(ClientOnboardingDraftStore.save(
+    unawaited(ref.read(clientOnboardingDraftStoreProvider).save(
       authState.user.id,
       ClientOnboardingDraft(
         step: _currentStep,
@@ -426,7 +427,7 @@ class _ClientOnboardingScreenState
         // intervening tens of milliseconds it shows the just-written
         // displayName from cache, which is correct.
         unawaited(OnboardingCompletionCache.markCompleted('client', uid));
-        unawaited(ClientOnboardingDraftStore.clear(uid));
+        unawaited(ref.read(clientOnboardingDraftStoreProvider).clear(uid));
         if (!mounted) return;
         setState(() => _isSaving = false);
         widget.onComplete();

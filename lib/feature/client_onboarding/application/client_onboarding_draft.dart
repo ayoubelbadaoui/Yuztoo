@@ -1,8 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../../../core/domain/entities/french_commune.dart';
 
 /// What the client already entered in onboarding, saved on the device so an
@@ -73,48 +68,12 @@ class ClientOnboardingDraft {
   }
 }
 
-/// SharedPreferences storage, one draft per account.
-class ClientOnboardingDraftStore {
-  const ClientOnboardingDraftStore._();
-
-  static String _key(String uid) => 'client_onboarding_draft_$uid';
-
-  static Future<ClientOnboardingDraft?> load(String uid) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_key(uid));
-      if (raw == null) return null;
-      final draft = ClientOnboardingDraft.fromJson(jsonDecode(raw));
-      if (draft == null) return null;
-      // A picked photo lives in a temp/cache file the OS may have purged.
-      final image = draft.localImagePath;
-      if (image != null && !File(image).existsSync()) {
-        return ClientOnboardingDraft(
-          step: draft.step,
-          firstName: draft.firstName,
-          lastName: draft.lastName,
-          dateOfBirth: draft.dateOfBirth,
-          city: draft.city,
-          commune: draft.commune,
-        );
-      }
-      return draft;
-    } catch (_) {
-      return null; // corrupt / unreadable: start fresh
-    }
-  }
-
-  static Future<void> save(String uid, ClientOnboardingDraft draft) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_key(uid), jsonEncode(draft.toJson()));
-    } catch (_) {}
-  }
-
-  static Future<void> clear(String uid) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_key(uid));
-    } catch (_) {}
-  }
+/// Device storage for the client draft, one per account. Injected through
+/// `clientOnboardingDraftStoreProvider`; the SharedPreferences adapter lives
+/// in `client_onboarding/infrastructure`. Never throws: unreadable or corrupt
+/// data loads as null, failed writes are dropped.
+abstract interface class ClientOnboardingDraftStore {
+  Future<ClientOnboardingDraft?> load(String uid);
+  Future<void> save(String uid, ClientOnboardingDraft draft);
+  Future<void> clear(String uid);
 }
