@@ -1,18 +1,19 @@
 import 'dart:async';
 
-import 'package:app_links/app_links.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'l10n/app_localizations.dart';
 
 import 'core/app_bootstrap.dart';
 import 'core/config/vitrine_qr_config.dart';
 import 'core/infrastructure/deferred_vitrine_link.dart';
+import 'core/infrastructure/pending_vitrine_store.dart';
+import 'core/infrastructure/shell_link_source.dart';
+import 'core/application/pending_vitrine_controller.dart';
 import 'feature/auth/core/application/auth_controller.dart';
 import 'feature/auth/core/application/client_profile_readiness_logic.dart';
 import 'feature/auth/core/application/providers.dart';

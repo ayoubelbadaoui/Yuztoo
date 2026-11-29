@@ -50,56 +50,38 @@ class _RootShellState extends ConsumerState<_RootShell>
 
   void _backFromSignup() => setState(() => _authScreen = _signupReturnScreen);
 
-  final AppLinks _appLinks = AppLinks();
-  StreamSubscription<Uri>? _appLinkSubscription;
-
-  /// Android-only channel that delivers NFC tag taps captured natively by
-  /// [MainActivity]. On Android the OS routes a Yuztoo NFC tap to the app via
-  /// the NDEF_DISCOVERED intent filter (no browser / no redirect prompt); the
-  /// tag's URL arrives here and is funneled through the same vitrine deep-link
-  /// path as a QR scan so the passage registers automatically.
-  static const MethodChannel _nfcChannel = MethodChannel('com.yuztoo.app/nfc');
-
-  /// The shell State whose handler is installed on [_nfcChannel]. A replaced
-  /// shell is disposed after its successor's initState, so dispose may only
-  /// remove the handler it installed itself.
-  static _RootShellState? _nfcHandlerOwner;
-  StreamSubscription<RemoteMessage>? _fcmForegroundSub;
-  StreamSubscription<RemoteMessage>? _fcmOpenedAppSub;
-  StreamSubscription<Map<String, dynamic>?>? _notifTapSub;
+  /// App Links / QR, Android NFC taps and FCM, as typed intents.
+  final ShellLinkSource _links = ShellLinkSource();
+  StreamSubscription<ShellIntent>? _intentSub;
   StreamSubscription<BleClientDetection>? _bleDetectionSub;
   ProviderSubscription<AsyncValue<List<ActiveValidationRequest>>>?
       _activeValidationSub;
   bool _activeValidationSheetOpen = false;
   final Set<String> _handledActiveValidationKeys = <String>{};
 
-  /// Vitrine deep link received before auth / main shell is ready (cold start or login).
-  String? _pendingVitrineMerchantId;
+  /// Shop link received before auth / main shell is ready (cold start or
+  /// login); persisted 24h so it survives a cold start mid-onboarding.
+  late final PendingVitrineController _pendingVitrine =
+      PendingVitrineController(
+    store: PendingVitrineStore(),
+    canOpenNow: _canApplyVitrineDeepLinkNow,
+    open: _openVitrineForMerchant,
+    onNextFrame: (callback) =>
+        WidgetsBinding.instance.addPostFrameCallback((_) => callback()),
+  );
 
   /// True when the storefront was opened via QR / NFC / App Link while the
   /// user was still a guest. Back from that store returns to role selection
   /// instead of dumping them into guest Découvrir with no clear exit.
   bool _guestVitrineFromDeepLink = false;
 
-  /// Persisted store of [_pendingVitrineMerchantId] so the deep-link
-  /// survives a cold start that interrupts onboarding (the user kills
-  /// the app while signing up, the merchantId would otherwise be lost
-  /// when the next launch goes through splash → onboarding without
-  /// flushing the pending intent). 24h TTL keeps stale taps from
-  /// hijacking a future scan.
-  static const String _pendingVitrinePrefsKey =
-      'yuztoo.pending_vitrine_merchant_id';
-  static const String _pendingVitrineTimestampKey =
-      'yuztoo.pending_vitrine_recorded_at_ms';
-  static const Duration _pendingVitrineTtl = Duration(hours: 24);
-
-  /// FCM message received via getInitialMessage() before the auth state resolved.
-  RemoteMessage? _pendingInitialFcmMessage;
+  /// Push that cold-launched the app, kept until the auth state resolved.
+  ShellPush? _pendingInitialPush;
 
   /// Push tapped while the user was in an onboarding wizard or an auth flow.
   /// Opening it there would leave onboarding half done (notifications screen
   /// over an unfinished profile); it is replayed once onboarding completes.
-  Map<String, dynamic>? _deferredFcmTapData;
+  ShellPush? _deferredPush;
 
   /// Manual passage validation push received before merchant shell / queue ready.
   String? _pendingPassageValidationClientUid;
@@ -125,72 +107,6 @@ class _RootShellState extends ConsumerState<_RootShell>
       }
     });
 
-    // Show banner for foreground FCM messages.
-    // `onError:` on every long-lived stream is non-negotiable: an unhandled
-    // stream error escapes to the Zone handler and surfaces as Flutter's
-    // red error screen. Logging is enough; the next message resubscribes.
-    _fcmForegroundSub = FirebaseMessaging.onMessage.listen(
-      (message) {
-        debugPrint('[FCM] foreground message: ${message.notification?.title}');
-        final type =
-            (message.data['type'] ?? '').toString().trim().toLowerCase();
-        if (type == 'loyalty_passage_request') {
-          _handlePassageValidationPush(message.data);
-        }
-        unawaited(NotificationService.instance.showFromRemoteMessage(message));
-      },
-      onError: (Object e, StackTrace st) {
-        LoggerService.logError(
-          'FCM foreground stream error',
-          error: e,
-          stackTrace: st,
-        );
-      },
-    );
-
-    // Open correct screen when user taps the in-app overlay banner.
-    _notifTapSub = NotificationService.instance.onNotificationTap.listen(
-      (data) {
-        if (mounted) _handleFcmTap(data);
-      },
-      onError: (Object e, StackTrace st) {
-        LoggerService.logError(
-          'In-app notification tap stream error',
-          error: e,
-          stackTrace: st,
-        );
-      },
-    );
-
-    // Open correct screen when user taps a system push while app was in background.
-    // Stored so it can be cancelled on dispose (previously leaked).
-    _fcmOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen(
-      (message) {
-        if (mounted) _handleFcmTap(message.data);
-      },
-      onError: (Object e, StackTrace st) {
-        LoggerService.logError(
-          'FCM opened-app stream error',
-          error: e,
-          stackTrace: st,
-        );
-      },
-    );
-
-    // Store initial message from killed state — process once shell is mounted + auth resolved.
-    FirebaseMessaging.instance.getInitialMessage().then(
-      (message) {
-        if (message != null) _pendingInitialFcmMessage = message;
-      },
-      onError: (Object e, StackTrace st) {
-        LoggerService.logError(
-          'FCM getInitialMessage failed',
-          error: e,
-          stackTrace: st,
-        );
-      },
-    );
-
     // Initialize to splash screen immediately
     _authScreen = ScreenId.splash;
     _hasReceivedFirstAuthState = false;
@@ -215,58 +131,40 @@ class _RootShellState extends ConsumerState<_RootShell>
       (previous, next) => _handleOAuthSignupControllerChange(next),
     );
 
-    _appLinkSubscription = _appLinks.uriLinkStream.listen(
-      (Uri uri) {
-        if (!mounted) return;
-        _onAppLinkUri(uri);
-      },
-      onError: (Object e, StackTrace st) {
-        LoggerService.logError(
-          'Deep link stream error',
-          error: e,
-          stackTrace: st,
-        );
-      },
-    );
+    // Platform sources (FCM foreground banner / taps, App Links, NFC).
+    // Every long-lived stream logs its errors instead of surfacing them.
+    _links.start();
+    _intentSub = _links.intents.listen(_onShellIntent);
+    // Push from killed state — processed once shell is mounted + auth resolved.
+    unawaited(_links.initialPush().then((push) {
+      if (push != null) _pendingInitialPush = push;
+    }));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_consumeInitialAppLink());
-    });
-
-    _setupNfcChannel();
-  }
-
-  /// Listens for native NFC tag taps on Android and replays the URL through the
-  /// vitrine deep-link funnel. No-op on other platforms (iOS reads NFC in-app
-  /// via [NfcService] / Core NFC, so there is no native channel to bind to).
-  void _setupNfcChannel() {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
-    _nfcHandlerOwner = this;
-    _nfcChannel.setMethodCallHandler((call) async {
-      if (call.method == 'onNfcLink') {
-        final url = call.arguments;
-        if (mounted && url is String && url.isNotEmpty) {
-          final uri = Uri.tryParse(url);
-          if (uri != null) _onAppLinkUri(uri);
-        }
-      }
-      return null;
-    });
-    // Drain a tap that cold-launched the app before this handler was ready.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Drain an NFC tap that cold-launched the app before the handler.
       unawaited(_consumeInitialNfcLink());
     });
   }
 
-  Future<void> _consumeInitialNfcLink() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
-    try {
-      final url = await _nfcChannel.invokeMethod<String>('getInitialNfcLink');
-      if (!mounted || url == null || url.isEmpty) return;
-      final uri = Uri.tryParse(url);
-      if (uri != null) _onAppLinkUri(uri);
-    } catch (_) {
-      // Channel not wired (older build) or no pending tap — safe to ignore.
+  void _onShellIntent(ShellIntent intent) {
+    switch (intent) {
+      case ShopLinkIntent(:final merchantId):
+        if (mounted) _pendingVitrine.offer(merchantId);
+      case PushTapIntent(:final push):
+        if (mounted) _handlePushTap(push);
+      case ForegroundPushIntent(push: final PassageRequestPush push):
+        _handlePassageValidationPush(push);
+      case ForegroundPushIntent():
+        break;
     }
+  }
+
+  /// Android: replays an NFC tap that cold-launched the app through the shop
+  /// link funnel (the live handler is in [ShellLinkSource]).
+  Future<void> _consumeInitialNfcLink() async {
+    final merchantId = await _links.initialNfcShopLink();
+    if (!mounted || merchantId == null) return;
+    _pendingVitrine.offer(merchantId);
   }
 
   @override
@@ -296,124 +194,52 @@ class _RootShellState extends ConsumerState<_RootShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(WakelockPlus.disable());
-    _fcmForegroundSub?.cancel();
-    _fcmOpenedAppSub?.cancel();
-    _notifTapSub?.cancel();
+    _intentSub?.cancel();
+    // Removes the NFC handler synchronously when this shell installed it.
+    unawaited(_links.dispose());
+    _pendingVitrine.dispose();
     NotificationService.instance.dispose();
-    _appLinkSubscription?.cancel();
     _bleDetectionSub?.cancel();
     _activeValidationSub?.close();
     _authStateSub?.close();
     _oauthSignupSub?.close();
-    if (identical(_nfcHandlerOwner, this)) {
-      _nfcChannel.setMethodCallHandler(null);
-      _nfcHandlerOwner = null;
-    }
     super.dispose();
   }
 
   Future<void> _consumeInitialAppLink() async {
-    // Replay any deep-link queued before a cold restart (user killed
-    // the app mid-onboarding, etc.). Does nothing when the prefs are
-    // empty or expired.
-    await _restorePendingVitrineMerchantIdIfFresh();
+    // Replay any shop link queued before a cold restart (user killed the app
+    // mid-onboarding, etc.). Nothing when absent or expired.
+    await _pendingVitrine.restorePersisted();
 
     // Deferred deep link: user scanned a QR, installed the app from the
     // landing page, then opened Yuztoo for the first time. Android uses
     // Play Install Referrer; iOS uses the clipboard filled by vitrine.html.
-    if (_pendingVitrineMerchantId == null) {
+    if (_pendingVitrine.pendingMerchantId == null) {
       final deferred = await DeferredVitrineLink.consumeOnce();
       if (deferred != null && deferred.isNotEmpty) {
-        _pendingVitrineMerchantId = deferred;
-        unawaited(_persistPendingVitrineMerchantId(deferred));
+        _pendingVitrine.holdAndPersist(deferred);
       }
     }
 
     try {
-      final uri = await _appLinks.getInitialLink();
+      final merchantId = await _links.initialShopLink();
       if (!mounted) return;
-      if (uri != null) {
-        _onAppLinkUri(uri);
-      } else if (_pendingVitrineMerchantId != null) {
+      if (merchantId != null) {
+        _pendingVitrine.offer(merchantId);
+      } else if (_pendingVitrine.pendingMerchantId != null) {
         // No live URI (typical after store install) — still try to open.
-        _tryConsumePendingVitrineLink();
+        _pendingVitrine.tryConsume();
       }
     } catch (_) {
-      if (_pendingVitrineMerchantId != null) {
-        _tryConsumePendingVitrineLink();
+      if (_pendingVitrine.pendingMerchantId != null) {
+        _pendingVitrine.tryConsume();
       }
     }
 
     // Auth often still shows splash when the URI/deferred id arrives. Retry
-    // next frame (and once more shortly after) so QR / NFC / install-referrer
-    // land on the shop once roleSelection / home is ready.
-    _schedulePendingVitrineConsumeRetries();
-  }
-
-  void _schedulePendingVitrineConsumeRetries() {
-    void attempt() {
-      if (!mounted || _pendingVitrineMerchantId == null) return;
-      _tryConsumePendingVitrineLink();
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      attempt();
-      Future<void>.delayed(const Duration(milliseconds: 400), attempt);
-      Future<void>.delayed(const Duration(milliseconds: 1200), attempt);
-    });
-  }
-
-  void _onAppLinkUri(Uri uri) {
-    final merchantId = VitrineQrConfig.tryParseMerchantId(uri.toString());
-    if (merchantId == null || merchantId.isEmpty) return;
-
-    if (_canApplyVitrineDeepLinkNow()) {
-      _openVitrineForMerchant(merchantId);
-    } else {
-      _pendingVitrineMerchantId = merchantId;
-      unawaited(_persistPendingVitrineMerchantId(merchantId));
-      _schedulePendingVitrineConsumeRetries();
-    }
-  }
-
-  Future<void> _persistPendingVitrineMerchantId(String merchantId) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_pendingVitrinePrefsKey, merchantId);
-      await prefs.setInt(
-        _pendingVitrineTimestampKey,
-        DateTime.now().millisecondsSinceEpoch,
-      );
-    } catch (_) {
-      // Best-effort: in-memory fallback is still set, so the live session
-      // path keeps working even if disk persistence fails.
-    }
-  }
-
-  Future<void> _clearPersistedPendingVitrineMerchantId() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_pendingVitrinePrefsKey);
-      await prefs.remove(_pendingVitrineTimestampKey);
-    } catch (_) {}
-  }
-
-  Future<void> _restorePendingVitrineMerchantIdIfFresh() async {
-    if (_pendingVitrineMerchantId != null) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final id = prefs.getString(_pendingVitrinePrefsKey);
-      if (id == null || id.isEmpty) return;
-      final ts = prefs.getInt(_pendingVitrineTimestampKey) ?? 0;
-      final age =
-          DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ts));
-      if (age.isNegative || age > _pendingVitrineTtl) {
-        await prefs.remove(_pendingVitrinePrefsKey);
-        await prefs.remove(_pendingVitrineTimestampKey);
-        return;
-      }
-      _pendingVitrineMerchantId = id;
-    } catch (_) {}
+    // next frame (and shortly after) so QR / NFC / install-referrer land on
+    // the shop once roleSelection / home is ready.
+    _pendingVitrine.scheduleRetries();
   }
 
   bool _canApplyVitrineDeepLinkNow() => canOpenShopLinkNow(
@@ -497,14 +323,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     });
   }
 
-  void _tryConsumePendingVitrineLink() {
-    final id = _pendingVitrineMerchantId;
-    if (id == null || id.isEmpty) return;
-    if (!_canApplyVitrineDeepLinkNow()) return;
-    _pendingVitrineMerchantId = null;
-    unawaited(_clearPersistedPendingVitrineMerchantId());
-    _openVitrineForMerchant(id);
-  }
+  void _tryConsumePendingVitrineLink() => _pendingVitrine.tryConsume();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -582,107 +401,51 @@ class _RootShellState extends ConsumerState<_RootShell>
     _openNotificationsScreen();
   }
 
-  /// Routes a notification tap to the relevant screen based on FCM data payload.
-  ///
-  /// Priority (see [functions/src/index.ts] `onNotificationCreated` data block):
-  ///  1. Promotion-like type + `merchant_id` + `promotion_id` → vitrine + promo sheet
-  ///  2. Promotion-like type + `merchant_id` without promo id → inbox "Promotions" tab
-  ///  3. `bon_expiring` / `bon_expired` → loyalty tab ("Mes avantages")
-  ///  4. `type == loyalty_passage_request` + merchant → passage sheet (merchant shell)
-  ///  5. `type` contains `loyalty` (but not passage_request) → loyalty tab
-  ///  6. Anything else (incl. `auto`) → notifications inbox
-  ///     (`notification_id` scroll when present) — never the bare vitrine.
-  void _handleFcmTap(Map<String, dynamic>? data) {
+  /// Routes a tapped push (decoded by [ShellPush.decode]; see its priority
+  /// list). Auto notifications (rappels, anniversaires…) land in the inbox:
+  /// "quand un client clique sur une notification … il veut voir la
+  /// notification, pas repartir sur la vitrine" — the inbox scrolls to the
+  /// row and its detail sheet keeps the storefront one tap away.
+  void _handlePushTap(ShellPush push) {
     if (!mounted) return;
     if (mustDeferPushTap(_nestedScreen ?? _authScreen)) {
-      _deferredFcmTapData = data ?? const <String, dynamic>{};
+      _deferredPush = push;
       return;
     }
-    if (data == null) {
-      _openNotificationsScreen();
-      return;
-    }
-
-    String fcmStr(String key) {
-      final v = data[key];
-      if (v == null) return '';
-      return v.toString().trim();
-    }
-
-    bool looksLikePromotionType(String t) {
-      if (t.isEmpty) return false;
-      if (t == 'promotion' ||
-          t == 'promotion_created' ||
-          t == 'promo' ||
-          t.startsWith('promotion')) {
-        return true;
-      }
-      return false;
-    }
-
-    final type = fcmStr('type').toLowerCase();
-    final merchantId = fcmStr('merchant_id');
-    final notificationId = fcmStr('notification_id');
-
-    if (looksLikePromotionType(type) && merchantId.isNotEmpty) {
-      final promotionId = fcmStr('promotion_id');
-      if (promotionId.isNotEmpty) {
-        _openVitrineForMerchant(
-          merchantId,
-          promotionId: promotionId,
-        );
-      } else {
+    switch (push) {
+      case PromotionPush(:final merchantId, :final promotionId):
+        _openVitrineForMerchant(merchantId, promotionId: promotionId);
+      case PromotionInboxPush(:final notificationId):
         _openNotificationsScreen(
-          notificationId: notificationId.isEmpty ? null : notificationId,
+          notificationId: notificationId,
           initialInboxTab: 'promos',
         );
-      }
-      return;
+      case BonPush():
+        _openClientLoyaltyMesAvantagesFromNotification();
+      case PassageValidatedPush() when _role == UserRole.merchant:
+        if (_activeTab != 'communaute' && mounted) {
+          setState(() => _activeTab = 'communaute');
+        }
+      case PassageRequestPush():
+        _handlePassageValidationPush(push);
+      case PassageValidatedPush():
+      case LoyaltyPush():
+        _openClientLoyaltyMesAvantagesFromNotification();
+      case InboxPush(:final notificationId):
+        _openNotificationsScreen(notificationId: notificationId);
     }
-
-    if (type == 'bon_expiring' || type == 'bon_expired') {
-      _openClientLoyaltyMesAvantagesFromNotification();
-      return;
-    }
-
-    if (type == 'loyalty_passage_validated' && _role == UserRole.merchant) {
-      if (_activeTab != 'communaute' && mounted) {
-        setState(() => _activeTab = 'communaute');
-      }
-      return;
-    }
-
-    if (type == 'loyalty_passage_request') {
-      _handlePassageValidationPush(data);
-      return;
-    }
-
-    if (type.contains('loyalty')) {
-      _openClientLoyaltyMesAvantagesFromNotification();
-      return;
-    }
-
-    // Auto notifications (rappels, anniversaires…) intentionally fall through
-    // to the inbox: "quand un client clique sur une notification … il veut
-    // voir la notification, pas repartir sur la vitrine". The inbox scrolls
-    // to the row when `notification_id` is present, and the row's detail
-    // sheet keeps the storefront one tap away.
-    _openNotificationsScreen(
-      notificationId: notificationId.isEmpty ? null : notificationId,
-    );
   }
 
-  /// Consumes any pending initial FCM message after the shell is ready.
+  /// Replays the cold-start push, else a push deferred during a wizard.
   void _tryConsumePendingFcmMessage() {
-    final msg = _pendingInitialFcmMessage;
-    final deferred = _deferredFcmTapData;
-    if (msg == null && deferred == null) return;
-    _pendingInitialFcmMessage = null;
-    _deferredFcmTapData = null;
+    final push = _pendingInitialPush ?? _deferredPush;
+    if (push == null) return;
+    _pendingInitialPush = null;
+    _deferredPush = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Still in a wizard: _handleFcmTap defers it again.
-      _handleFcmTap(msg?.data ?? (deferred!.isEmpty ? null : deferred));
+      // Still in a wizard: _handlePushTap defers it again.
+      _handlePushTap(push);
     });
   }
 
@@ -1435,20 +1198,10 @@ class _RootShellState extends ConsumerState<_RootShell>
     _startActiveValidationListener();
   }
 
-  void _handlePassageValidationPush(Map<String, dynamic> data) {
-    String fcmStr(String key) {
-      final v = data[key];
-      if (v == null) return '';
-      return v.toString().trim();
-    }
-
-    final clientUid = fcmStr('client_uid');
-    if (clientUid.isEmpty) return;
-
-    final merchantId = fcmStr('merchant_id');
-    _pendingPassageValidationClientUid = clientUid;
-    _pendingPassageValidationMerchantId =
-        merchantId.isNotEmpty ? merchantId : null;
+  void _handlePassageValidationPush(PassageRequestPush push) {
+    if (push.clientUid.isEmpty) return;
+    _pendingPassageValidationClientUid = push.clientUid;
+    _pendingPassageValidationMerchantId = push.merchantId;
     unawaited(_consumePendingPassageValidationPush());
   }
 
@@ -2597,7 +2350,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     _guestVitrineFromDeepLink = false;
     setState(() {
       if (mid != null && mid.isNotEmpty) {
-        _pendingVitrineMerchantId = mid;
+        _pendingVitrine.holdInMemory(mid);
       }
       _nestedStack.clear();
       _role = null;

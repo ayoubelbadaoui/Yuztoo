@@ -15,6 +15,7 @@ import 'package:flutter_yuztoo/feature/auth/signup/application/state/oauth_signu
 import 'package:flutter_yuztoo/feature/auth/signup/presentation/oauth_completion_screen.dart';
 import 'package:flutter_yuztoo/feature/auth/signup/presentation/otp_screen.dart';
 import 'package:flutter_yuztoo/feature/auth/signup/presentation/widgets/signup_ui_widgets.dart';
+import 'package:flutter_yuztoo/feature/store_profile/presentation/store_profile_screen.dart';
 import 'package:flutter_yuztoo/types.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -96,9 +97,8 @@ void main() {
 
       // What the OTP flow does: mark the profile pending, then Firebase
       // signs the new account in before the profile is written.
-      _container(t)
-          .read(oauthFirestoreProfilePendingProvider.notifier)
-          .state = true;
+      _container(t).read(oauthFirestoreProfilePendingProvider.notifier).state =
+          true;
       h.auth.emitUser('new-client');
       await settle(t);
 
@@ -126,9 +126,8 @@ void main() {
 
       t.view.padding = const FakeViewPadding(top: 72);
       await settle(t, 3);
-      _container(t)
-          .read(oauthFirestoreProfilePendingProvider.notifier)
-          .state = true;
+      _container(t).read(oauthFirestoreProfilePendingProvider.notifier).state =
+          true;
       h.auth.emitUser('new-client');
       await settle(t, 5);
       t.view.padding = FakeViewPadding.zero;
@@ -149,7 +148,8 @@ void main() {
       await h.boot(t);
       h.auth.emitSignedOut();
       await settle(t);
-      expect(await _nativeNfcTap(t), isNotNull, reason: 'live shell handles taps');
+      expect(await _nativeNfcTap(t), isNotNull,
+          reason: 'live shell handles taps');
 
       await t.pumpWidget(const SizedBox());
       await t.pump();
@@ -164,10 +164,12 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final a = ShellHarness();
       SharedPreferences.setMockInitialValues({});
-      await t.pumpWidget(KeyedSubtree(key: const ValueKey('a'), child: a.app()));
+      await t
+          .pumpWidget(KeyedSubtree(key: const ValueKey('a'), child: a.app()));
       await t.pump();
       final b = ShellHarness();
-      await t.pumpWidget(KeyedSubtree(key: const ValueKey('b'), child: b.app()));
+      await t
+          .pumpWidget(KeyedSubtree(key: const ValueKey('b'), child: b.app()));
       await t.pump();
       b.auth.emitSignedOut();
       await settle(t);
@@ -302,8 +304,8 @@ void main() {
       h.auth.emitSignedOut();
       await settle(t);
       final exits = <String>[];
-      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform, (call) async {
+      t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
         exits.add(call.method);
         return null;
       });
@@ -315,7 +317,8 @@ void main() {
       expect(exits, isNot(contains('SystemNavigator.pop')));
     });
 
-    testWidgets('W09-B4 back on the OTP code screen goes to login (current '
+    testWidgets(
+        'W09-B4 back on the OTP code screen goes to login (current '
         'behaviour, pinned)', (t) async {
       final h = ShellHarness();
       await h.boot(t);
@@ -343,5 +346,106 @@ void main() {
       expect(find.text(_clientOnboardingStart), findsOneWidget);
     });
   });
-}
 
+  group('W09 incoming shop links', () {
+    const link = 'https://yuztoo.web.app/vitrine/shopA1';
+    bool onShop(WidgetTester t) =>
+        find.byType(StoreProfileScreen).evaluate().isNotEmpty;
+
+    testWidgets(
+        'W09-L1 a cold-start link delivered by the stream and by '
+        'getInitialLink opens the shop once (no re-open after leaving it)',
+        (t) async {
+      final links = FakeAppLinks(t, streamLink: link);
+      final h = ShellHarness();
+      await h.boot(t);
+      h.auth.emitSignedOut();
+      await settle(t);
+      expect(onShop(t), isTrue, reason: 'guest lands on the scanned shop');
+
+      await t.binding.handlePopRoute(); // leave the shop
+      await settle(t);
+      expect(find.text(_roleSelection), findsOneWidget);
+
+      expect(links.calls, contains('getInitialLink'));
+      links.initialLink.complete(link); // same cold-start link, late
+      await settle(t);
+      expect(onShop(t), isFalse, reason: 'the same link must not re-open');
+      expect(find.text(_roleSelection), findsOneWidget);
+    });
+
+    testWidgets(
+        'W09-L1b getInitialLink answers first, the stream copy comes late: '
+        'still opened once', (t) async {
+      final links = FakeAppLinks(t)..initialLink.complete(link);
+      final h = ShellHarness();
+      await h.boot(t);
+      h.auth.emitSignedOut();
+      await settle(t);
+      expect(onShop(t), isTrue);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      links.emit(link); // the plugin's stream replays the initial link
+      await settle(t);
+      expect(onShop(t), isFalse);
+      expect(find.text(_roleSelection), findsOneWidget);
+    });
+
+    testWidgets(
+        'W09-L4 scanning the same shop again later (warm) opens it again',
+        (t) async {
+      final links = FakeAppLinks(t)..initialLink.complete(null);
+      final h = ShellHarness();
+      await h.boot(t);
+      h.auth.emitSignedOut();
+      await settle(t);
+      for (var i = 0; i < 2; i++) {
+        links.emit(link);
+        await settle(t);
+        expect(onShop(t), isTrue, reason: 'scan #${i + 1}');
+        await t.binding.handlePopRoute();
+        await settle(t);
+        expect(onShop(t), isFalse);
+      }
+    });
+
+    testWidgets(
+        'W09-L2 sign-in while a link is pending opens the shop once routing '
+        'is done', (t) async {
+      FakeAppLinks(t, streamLink: link).initialLink.complete(null);
+      final h = ShellHarness();
+      h.users.onboardingDone = true;
+      await h.boot(t);
+      h.auth.emitUser('u1');
+      await settle(t, 5);
+      expect(onShop(t), isFalse, reason: 'held while routing');
+      h.users.releaseRole('u1', UserRole.client);
+      await settle(t, 30);
+      expect(onShop(t), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('yuztoo.pending_vitrine_merchant_id'), isNull,
+          reason: 'consumed link is cleared');
+    });
+
+    for (final (name, age, opens) in [
+      ('fresh (1h)', const Duration(hours: 1), true),
+      ('expired (25h)', const Duration(hours: 25), false),
+      ('recorded in the future', const Duration(hours: -2), false),
+    ]) {
+      testWidgets('W09-L3 persisted pending link $name', (t) async {
+        FakeAppLinks(t).initialLink.complete(null);
+        final h = ShellHarness();
+        await h.boot(t, prefs: {
+          'yuztoo.pending_vitrine_merchant_id': 'shopA1',
+          'yuztoo.pending_vitrine_recorded_at_ms':
+              DateTime.now().subtract(age).millisecondsSinceEpoch,
+        });
+        h.auth.emitSignedOut();
+        await settle(t);
+        expect(onShop(t), opens);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('yuztoo.pending_vitrine_merchant_id'), isNull);
+      });
+    }
+  });
+}

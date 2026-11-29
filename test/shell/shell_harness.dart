@@ -5,12 +5,15 @@
 // signup checks and phone-code sending are faked.
 import 'dart:async';
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_yuztoo/core/domain/core/either.dart';
+import 'package:flutter_yuztoo/core/infrastructure/firebase_providers.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/auth_controller.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/providers.dart';
@@ -102,9 +105,10 @@ class FakeUserRepository implements UserRepository {
   @override
   Future<Result<Map<String, bool>?>> getUserRoles(String uid) async =>
       const Right({'client': true});
+  bool onboardingDone = false;
   @override
   Future<Result<bool?>> isClientOnboardingCompleted(String uid) async =>
-      const Right(false);
+      Right(onboardingDone);
   @override
   Future<Result<bool?>> isMerchantOnboardingCompleted(String uid) async =>
       const Right(false);
@@ -151,6 +155,7 @@ class ShellHarness {
   late final auth = FakeAuthRepository(effects);
   final users = FakeUserRepository();
   late final fcm = FakeFcmTokenService(effects);
+  final firestore = FakeFirebaseFirestore();
 
   Widget app() => ProviderScope(
         overrides: [
@@ -170,19 +175,61 @@ class ShellHarness {
           // Real one reads merchants/{uid} from Firestore (no backend here).
           hasLinkedMerchantAccountProvider.overrideWith((ref) async => false),
           fcmTokenServiceProvider.overrideWithValue(fcm),
+          firebaseFirestoreProvider.overrideWithValue(firestore),
           ...extraOverrides,
         ],
         child: const YuztooApp(),
       );
 
-  Future<void> boot(WidgetTester t) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<void> boot(WidgetTester t, {Map<String, Object> prefs = const {}})
+      async {
+    // Returning install: the one-shot deferred install-link check is done
+    // (its clipboard read never answers under the test binding).
+    SharedPreferences.setMockInitialValues(
+        {'deferred_vitrine_link_checked_v1': true, ...prefs});
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(app());
     await t.pump();
   }
+}
+
+/// app_links platform channels: a cold-start link that the plugin delivers
+/// on its stream at subscription AND from getInitialLink() (app_links ≥ 6:
+/// "both streams handle initial and further links").
+class FakeAppLinks {
+  FakeAppLinks(WidgetTester t, {this.streamLink}) : _t = t {
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(_method, (call) async {
+      calls.add(call.method);
+      if (call.method == 'getInitialLink') return initialLink.future;
+      return null;
+    });
+    m.setMockStreamHandler(
+      _events,
+      MockStreamHandler.inline(onListen: (_, sink) {
+        _sink = sink;
+        if (streamLink != null) sink.success(streamLink);
+      }),
+    );
+    addTearDown(() {
+      m.setMockMethodCallHandler(_method, null);
+      m.setMockStreamHandler(_events, null);
+    });
+  }
+
+  static const _method = MethodChannel('com.llfbandit.app_links/messages');
+  static const _events = EventChannel('com.llfbandit.app_links/events');
+  final WidgetTester _t;
+  final String? streamLink;
+  final initialLink = Completer<String?>();
+  final calls = <String>[];
+  MockStreamHandlerEventSink? _sink;
+
+  /// A warm link (app already running).
+  void emit(String url) => _sink?.success(url);
+  WidgetTester get tester => _t;
 }
 
 Future<void> settle(WidgetTester t, [int n = 15]) async {
