@@ -30,10 +30,12 @@ import 'use_cases/update_client_basic_info.dart';
 import '../infrastructure/auth_repository_provider.dart';
 import '../infrastructure/user_repository_provider.dart';
 import '../infrastructure/role_cache_service.dart';
+import '../domain/repositories/session_role_store.dart';
 
 // Re-export infrastructure providers for use in application layer (for creating use cases)
 export '../infrastructure/auth_repository_provider.dart' show authRepositoryProvider;
 export '../infrastructure/role_cache_service.dart' show RoleCacheService;
+export '../domain/repositories/session_role_store.dart' show SessionRoleStore;
 export 'user_display_helpers.dart'
     show
         resolveDisplayName,
@@ -121,6 +123,12 @@ final currentUserIdProvider = Provider<String?>((ref) {
 final roleCacheServiceProvider = Provider<RoleCacheService>((ref) {
   return RoleCacheService();
 });
+
+/// Session-role port (last client / merchant shell per account). The app
+/// shell depends on this, not on the concrete cache.
+final sessionRoleStoreProvider = Provider<SessionRoleStore>(
+  (ref) => ref.watch(roleCacheServiceProvider),
+);
 
 /// While true, [main.dart] defers routing when Firebase Auth is signed in but
 /// `/users/{uid}` is missing — signup is collecting phone to create the profile.

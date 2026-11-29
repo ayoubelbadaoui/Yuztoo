@@ -384,7 +384,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     if (_isDualProfile) {
       final uid = ref.read(authStateProvider);
       if (uid is Authenticated) {
-        ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+        ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
               UserRole.client,
               userId: uid.user.id,
             );
@@ -780,214 +780,49 @@ class _RootShellState extends ConsumerState<_RootShell>
       setState(() => _authScreen = ScreenId.splash);
     }
 
-    try {
-      final freshOAuthRole = ref.read(oauthSignupFreshProfileRoleProvider);
-      final roleAttempts = freshOAuthRole != null ? 10 : 3;
-
-      // Firestore-driven routing: role and onboarding are resolved from users/{uid}.
-      final getUserRole = ref.read(getUserRoleProvider);
-      UserRole? role;
-
-      // A read that timed out / threw tells us nothing about whether the
-      // profile exists. Track it so a slow network never signs the user out.
-      var networkInconclusive = false;
-
-      // Retry to absorb eventual consistency right after signup/profile writes.
-      for (int attempt = 0; attempt < roleAttempts; attempt++) {
-        if (attempt > 0) {
-          await Future.delayed(Duration(milliseconds: 150 * attempt));
+    final route = await _sessionRouteResolver().resolve(
+      user,
+      isCurrent: owns,
+      hints: SessionRoutingHints(
+        freshOAuthRole: ref.read(oauthSignupFreshProfileRoleProvider),
+        profilePending: () => ref.read(oauthFirestoreProfilePendingProvider),
+        shellRole: () => _role,
+        intendedOAuthRole: () => ref.read(oauthSignupIntendedRoleProvider),
+        clearProfilePending: () => ref
+            .read(oauthFirestoreProfilePendingProvider.notifier)
+            .state = false,
+        clearRoutingHints: () => clearOAuthSignupRoutingHintsFromWidget(ref),
+      ),
+    );
+    if (!mounted) {
+      _isNavigatingToHome = false;
+      return;
+    }
+    switch (route) {
+      case SessionSuperseded():
+        return;
+      case SessionNeedsProfileCompletion():
+        // OAuth signup is collecting the phone: finish the profile there.
+        _isNavigatingToHome = false;
+        if (_authScreen != ScreenId.oauthCompletion) {
+          setState(() {
+            _oauthCompletionReturnScreen = _authScreen == ScreenId.login
+                ? ScreenId.login
+                : ScreenId.signup;
+            _authScreen = ScreenId.oauthCompletion;
+          });
         }
-        try {
-          final roleResult = await getUserRole
-              .call(user.id)
-              .timeout(const Duration(seconds: 6));
-          role = roleResult.fold((_) => null, (r) => r);
-        } catch (_) {
-          networkInconclusive = true;
-          role = null;
-        }
-        if (role != null) break;
-      }
-      if (!owns()) return;
-
-      // No `/users/{uid}` (e.g. brand-new Google/Apple account). Never trust role
-      // cache alone — that produced a ghost session. OAuth signup sets
-      // [oauthFirestoreProfilePendingProvider] while collecting phone on signup.
-      if (role == null) {
-        var hasFirestoreProfile = false;
-        final basicsAttempts = freshOAuthRole != null ? 10 : 3;
-        for (int attempt = 0; attempt < basicsAttempts; attempt++) {
-          if (attempt > 0) {
-            await Future.delayed(Duration(milliseconds: 150 * attempt));
-          }
-          try {
-            final basicsResult = await ref
-                .read(getUserProfileBasicsProvider)
-                .call(user.id)
-                .timeout(const Duration(seconds: 6));
-            hasFirestoreProfile =
-                basicsResult.fold((_) => false, (b) => b != null);
-          } catch (_) {
-            networkInconclusive = true;
-          }
-          if (hasFirestoreProfile) break;
-        }
-        if (!owns()) return;
-
-        if (!hasFirestoreProfile &&
-            ref.read(oauthFirestoreProfilePendingProvider)) {
-          _isNavigatingToHome = false;
-          if (mounted) {
-            if (_authScreen != ScreenId.oauthCompletion) {
-              setState(() {
-                _oauthCompletionReturnScreen = _authScreen == ScreenId.login
-                    ? ScreenId.login
-                    : ScreenId.signup;
-                _authScreen = ScreenId.oauthCompletion;
-              });
-            }
-          }
-          return;
-        }
-
-        // Only sign out on a definitive "no profile". When reads merely timed
-        // out, fall through to the cached-role fallback below instead.
-        if (!hasFirestoreProfile && !networkInconclusive) {
-          if (freshOAuthRole != null) {
-            // Profile was just written — trust the intended role rather than
-            // signing out while Firestore catches up.
-            role = freshOAuthRole;
-          } else {
-            ref.read(oauthFirestoreProfilePendingProvider.notifier).state =
-                false;
-            clearOAuthSignupRoutingHintsFromWidget(ref);
-            try {
-              await ref.read(fcmTokenServiceProvider).clearToken(user.id);
-            } catch (_) {}
-            if (!owns()) return;
-            await ref.read(signOutProvider).call();
-            if (!mounted) return;
-            setState(() {
-              _authScreen = ScreenId.roleSelection;
-              _nestedStack.clear();
-              _role = null;
-              _isNavigatingToHome = false;
-            });
-            return;
-          }
-        }
-      }
-
-      // If Firestore role is unreadable (e.g., rules lag), fall back to cached
-      // role so signup/login can proceed without bouncing back to auth screens.
-      if (role == null) {
-        try {
-          role = await ref
-              .read(roleCacheServiceProvider)
-              .readLastSelectedRole(userId: user.id);
-        } catch (_) {}
-        role ??= _role;
-        role ??= ref.read(oauthSignupIntendedRoleProvider);
-        role ??= freshOAuthRole;
-      }
-      if (!owns()) return;
-
-      if (role == null && freshOAuthRole != null && mounted) {
-        role = await resolveRoleAfterFreshOAuthSignup(
-          fetchRole: () => getUserRole.call(user.id),
-          intendedRole: freshOAuthRole,
-        );
-        if (!owns()) return;
-      }
-
-      // If no fallback role exists (first app open + fresh install), wait only
-      // briefly for users/{uid} to appear after signup. Long waits keep users
-      // stuck on splash when Firestore rules deny reads.
-      if (role == null && mounted) {
-        final maxExtraWaitMs = freshOAuthRole != null ? 8000 : 3000;
-        const stepMs = 500;
-        var elapsed = 0;
-        while (role == null && elapsed < maxExtraWaitMs && mounted) {
-          await Future.delayed(const Duration(milliseconds: stepMs));
-          if (!owns()) return;
-          elapsed += stepMs;
-          try {
-            final roleResult = await getUserRole
-                .call(user.id)
-                .timeout(const Duration(seconds: 5));
-            role = roleResult.fold((_) => null, (r) => r);
-          } catch (_) {
-            // Slow network: keep waiting until maxExtraWaitMs.
-          }
-        }
-        role ??= freshOAuthRole;
-      }
-      if (!owns()) return;
-
-      // If we still have no role after cache fallback, deny session.
-      if (role == null) {
-        clearOAuthSignupRoutingHintsFromWidget(ref);
-        try {
-          await ref.read(fcmTokenServiceProvider).clearToken(user.id);
-        } catch (_) {}
-        if (!owns()) return;
-        await ref.read(signOutProvider).call();
-        if (!mounted) return;
+      case SessionDenied():
         setState(() {
           _authScreen = ScreenId.roleSelection;
           _nestedStack.clear();
           _role = null;
           _isNavigatingToHome = false;
         });
-        return;
-      }
-
-      if (!mounted) {
-        _isNavigatingToHome = false;
-        return;
-      }
-
-      role = await _resolveRoleForSession(user.id, role);
-      if (!owns()) return;
-
-      // Determine target screen based strictly on Firestore role + onboarding.
-      ScreenId targetScreen;
-      if (role == UserRole.client) {
-        final clientOnboardingDone =
-            await clientOnboardingCompletedFromFirestore(
-          ref.read(userRepositoryProvider),
-          user.id,
-        );
-        targetScreen = clientOnboardingDone
-            ? ScreenId.clientHome
-            : ScreenId.clientOnboarding;
-      } else {
-        // Merchant gate: no dashboard access until onboarding is completed.
-        final onboardingCompleted =
-            await merchantOnboardingCompletedFromFirestore(
-          ref.read(userRepositoryProvider),
-          user.id,
-        );
-        targetScreen = onboardingCompleted
-            ? ScreenId.merchantStorefront
-            : ScreenId.merchantProfileForm;
-      }
-      if (!owns()) return;
-
-      // Now navigate to home screen (we were on splash, so this is safe)
-      if (mounted) {
-        final roles = user.roles;
-        final dualFromRoles = roles != null &&
-            roles['client'] == true &&
-            roles['merchant'] == true;
-        var dualProfile = dualFromRoles;
-        if (!dualProfile && role == UserRole.client) {
-          dualProfile = await ref
-              .read(merchant_providers.hasLinkedMerchantAccountProvider.future);
-          if (!owns()) return;
-        }
+      case SessionDestination(:final screen, :final role, :final dualProfile):
+        // We were on splash, so this is safe.
         setState(() {
-          _authScreen = targetScreen;
+          _authScreen = screen;
           _role = role;
           _isDualProfile = dualProfile;
           _activeTab = role == UserRole.client ? 'home' : 'storefront';
@@ -996,7 +831,7 @@ class _RootShellState extends ConsumerState<_RootShell>
           _routedUid = user.id;
         });
         unawaited(
-          ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+          ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
                 role,
                 userId: user.id,
               ),
@@ -1011,30 +846,34 @@ class _RootShellState extends ConsumerState<_RootShell>
           unawaited(_maybeOfferNotifications());
         });
         unawaited(_startMerchantRealtimeServices());
-      }
-    } catch (_) {
-      // Fail closed: keep access guarded when profile routing cannot be resolved.
-      if (!mounted) {
-        _isNavigatingToHome = false;
-        return;
-      }
-      if (!owns()) return;
-
-      try {
-        try {
-          await ref.read(fcmTokenServiceProvider).clearToken(user.id);
-        } catch (_) {}
-        await ref.read(signOutProvider).call();
-      } catch (_) {}
-      if (mounted) {
-        setState(() {
-          _role = null;
-          _authScreen = ScreenId.roleSelection;
-          _nestedStack.clear();
-          _isNavigatingToHome = false; // Navigation complete
-        });
-      }
     }
+  }
+
+  /// Lookups for [SessionRouteResolver], read from the current providers
+  /// (overridable in tests) when a routing run starts.
+  SessionRouteResolver _sessionRouteResolver() {
+    final getUserRole = ref.read(getUserRoleProvider);
+    final getBasics = ref.read(getUserProfileBasicsProvider);
+    final getRoles = ref.read(getUserRolesProvider);
+    final users = ref.read(userRepositoryProvider);
+    final tokens = ref.read(fcmTokenServiceProvider);
+    final signOut = ref.read(signOutProvider);
+    return SessionRouteResolver(
+      readRole: (uid) => getUserRole.call(uid),
+      readProfileBasics: (uid) => getBasics.call(uid),
+      readRoles: (uid) => getRoles.call(uid),
+      hasLinkedMerchantAccount: () =>
+          ref.read(merchant_providers.hasLinkedMerchantAccountProvider.future),
+      clientOnboardingCompleted: (uid) =>
+          clientOnboardingCompletedFromFirestore(users, uid),
+      merchantOnboardingCompleted: (uid) =>
+          merchantOnboardingCompletedFromFirestore(users, uid),
+      roleStore: ref.read(sessionRoleStoreProvider),
+      clearPushToken: tokens.clearToken,
+      signOut: () async {
+        await signOut.call();
+      },
+    );
   }
 
   // Note: navigation to role selection is driven by AuthState (Unauthenticated),
@@ -1119,7 +958,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     });
 
     // Persist role so we can route correctly even if Firestore rules block reads/writes.
-    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+    ref.read(sessionRoleStoreProvider).saveLastSelectedRole(role);
   }
 
   void _handleBackToLogin() {
@@ -1556,7 +1395,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       }
 
       if (!mounted) return;
-      ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+      ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
             UserRole.client,
             userId: uid,
           );
@@ -1574,7 +1413,7 @@ class _RootShellState extends ConsumerState<_RootShell>
   }
 
   Future<void> _applyClientModeNavigation(String uid) async {
-    ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+    ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
           UserRole.client,
           userId: uid,
         );
@@ -1675,7 +1514,7 @@ class _RootShellState extends ConsumerState<_RootShell>
 
       if (canOpenMerchantShell) {
         // Already has a merchant profile — switch immediately.
-        ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+        ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
               UserRole.merchant,
               userId: uid,
             );
@@ -1703,7 +1542,7 @@ class _RootShellState extends ConsumerState<_RootShell>
           );
           return;
         }
-        ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+        ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
               UserRole.merchant,
               userId: uid,
             );
@@ -1779,49 +1618,14 @@ class _RootShellState extends ConsumerState<_RootShell>
     }
   }
 
-  /// Restores client vs merchant shell from local session when the account
-  /// can use both (dual profile or merchant doc + client role).
-  Future<UserRole> _resolveRoleForSession(
-    String userId,
-    UserRole firestoreRole,
-  ) async {
-    final rolesResult = await ref.read(getUserRolesProvider).call(userId);
-    final rolesMap = rolesResult.fold((_) => null, (m) => m);
-
-    final canClient =
-        rolesMap?['client'] == true || firestoreRole == UserRole.client;
-    var canMerchant =
-        rolesMap?['merchant'] == true || firestoreRole == UserRole.merchant;
-    if (!canMerchant) {
-      try {
-        canMerchant = await ref
-            .read(merchant_providers.hasLinkedMerchantAccountProvider.future);
-      } catch (_) {
-        canMerchant = false;
-      }
-    }
-
-    if (!canClient || !canMerchant) {
-      return firestoreRole;
-    }
-
-    try {
-      final last = await ref
-          .read(roleCacheServiceProvider)
-          .readLastSelectedRole(userId: userId);
-      if (last == UserRole.client && canClient) return UserRole.client;
-      if (last == UserRole.merchant && canMerchant) return UserRole.merchant;
-    } catch (_) {}
-
-    return firestoreRole;
-  }
-
+  /// Remembers the shell the signed-in user is in (restored on the next
+  /// sign-in when the account can use both roles).
   void _persistSessionRole() {
     final authState = ref.read(authStateProvider);
     final role = _role;
     if (authState is! Authenticated || role == null) return;
     unawaited(
-      ref.read(roleCacheServiceProvider).saveLastSelectedRole(
+      ref.read(sessionRoleStoreProvider).saveLastSelectedRole(
             role,
             userId: authState.user.id,
           ),
@@ -2124,7 +1928,7 @@ class _RootShellState extends ConsumerState<_RootShell>
   @override
   void rememberRole(UserRole role) {
     setState(() => _role = role);
-    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+    ref.read(sessionRoleStoreProvider).saveLastSelectedRole(role);
   }
 
   @override
@@ -2133,7 +1937,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       _role = role;
       _authScreen = ScreenId.login;
     });
-    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+    ref.read(sessionRoleStoreProvider).saveLastSelectedRole(role);
   }
 
   @override
@@ -2143,7 +1947,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       _signupReturnScreen = ScreenId.roleSelection;
       _authScreen = ScreenId.signup;
     });
-    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+    ref.read(sessionRoleStoreProvider).saveLastSelectedRole(role);
   }
 
   @override
@@ -2260,7 +2064,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         _authScreen = ScreenId.signup;
       });
       ref
-          .read(roleCacheServiceProvider)
+          .read(sessionRoleStoreProvider)
           .saveLastSelectedRole(UserRole.merchant);
     }
   }

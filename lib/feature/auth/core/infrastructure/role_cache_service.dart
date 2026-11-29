@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/infrastructure/crash_guard.dart';
 import '../../../../core/utils/city_input.dart';
 import '../../../../types.dart';
+import '../domain/repositories/session_role_store.dart';
 
 /// Persists lightweight auth/navigation hints locally.
 ///
@@ -13,7 +14,7 @@ import '../../../../types.dart';
 /// Every method swallows storage failures (a corrupted preferences file on
 /// Android throws on read) and falls back to "no cached value", because
 /// routing at startup awaits these calls.
-class RoleCacheService {
+class RoleCacheService implements SessionRoleStore {
   static const _keyLastSelectedRole = 'auth.last_selected_role';
   static const _keyForceMerchantNextLogin = 'auth.force_merchant_next_login';
   static const _keyPendingSignupCityUid = 'auth.pending_signup_city_uid';
@@ -46,6 +47,7 @@ class RoleCacheService {
   ///
   /// When [userId] is set, storage is scoped per account so another login
   /// on the same device does not inherit the previous user's session.
+  @override
   Future<void> saveLastSelectedRole(UserRole role, {String? userId}) {
     CrashGuard.setRole(role.name);
     return _guard<void>(null, (prefs) async {
@@ -56,6 +58,7 @@ class RoleCacheService {
     });
   }
 
+  @override
   Future<UserRole?> readLastSelectedRole({String? userId}) =>
       _guard<UserRole?>(null, (prefs) async {
         if (userId != null && userId.isNotEmpty) {

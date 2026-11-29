@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +25,7 @@ import 'types.dart';
 import 'core/shared/widgets/bottom_nav.dart';
 import 'core/navigation/shell_chrome.dart';
 import 'core/navigation/shell_navigation_policy.dart';
+import 'app/application/session_route_resolver.dart';
 import 'app/presentation/shell_screen_builder.dart';
 import 'core/presentation/shell/shell_frame.dart';
 import 'core/shared/widgets/leave_onboarding_dialog.dart';
