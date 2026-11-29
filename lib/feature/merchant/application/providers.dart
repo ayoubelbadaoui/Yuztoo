@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/domain/core/result.dart';
 import '../../../core/infrastructure/firebase_providers.dart';
 import '../../../core/infrastructure/logger_service.dart';
 import '../../auth/core/application/providers.dart' as auth_providers;
@@ -112,6 +113,13 @@ final ownedMerchantsProvider =
       .getMerchantsByOwnerUid(authState.user.id);
   return result.fold((_) => const <Merchant>[], (l) => l);
 });
+
+/// Loads one store by id, independent of the owner's current selection — for
+/// work bound to a specific store, such as delivering a promotion for the
+/// store that owns it.
+final merchantByIdLookupProvider =
+    Provider<Future<Result<Merchant?>> Function(String merchantId)>(
+        (ref) => ref.watch(merchantRepositoryProvider).getMerchantById);
 
 /// Signed-in merchant profile for the active store ([activeMerchantIdProvider]).
 ///

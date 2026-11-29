@@ -49,21 +49,23 @@ final setPromotionOnlineProvider = Provider<SetPromotionOnline>((ref) {
   return SetPromotionOnline(
     updatePromotion: ref.watch(updatePromotionProvider),
     notifyFollowers: ref.watch(notifyFollowersOfPromotionProvider),
-    resolvePublisher: () async {
-      // Keep the auto-dispose merchant provider alive for the whole read.
-      final sub = ref.listen(
-        merchant_providers.currentMerchantForOwnerProvider.future,
-        (_, __) {},
-      );
-      try {
-        final merchant = await sub.read();
-        return merchant == null ? null : (id: merchant.id, name: merchant.name);
-      } finally {
-        sub.close();
-      }
-    },
+    resolvePublisher: _publisherLookup(ref),
   );
 });
+
+/// Resolves the promotion's own store by id — never the owner's currently
+/// selected store, which can change while a publication is in flight.
+/// A failed read throws, so delivery reports it instead of guessing.
+Future<PromotionPublisher?> Function(String merchantId) _publisherLookup(
+    Ref ref) {
+  final getMerchantById =
+      ref.watch(merchant_providers.merchantByIdLookupProvider);
+  return (merchantId) async {
+    final result = await getMerchantById(merchantId);
+    final merchant = result.fold((failure) => throw failure, (m) => m);
+    return merchant == null ? null : (id: merchant.id, name: merchant.name);
+  };
+}
 
 final recordPromoViewsProvider = Provider<RecordPromoViews>((ref) {
   return RecordPromoViews(ref.watch(promotionRepositoryProvider));

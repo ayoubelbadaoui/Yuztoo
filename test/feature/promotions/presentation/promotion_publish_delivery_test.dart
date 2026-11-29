@@ -31,6 +31,15 @@ import 'package:flutter_yuztoo/feature/promotions/domain/repositories/promotion_
 import 'package:flutter_yuztoo/feature/promotions/infrastructure/promotion_repository_provider.dart';
 import 'package:flutter_yuztoo/feature/promotions/presentation/promotions_management_screen.dart';
 
+const _m1 = Merchant(
+  id: 'm1',
+  ownerUid: 'owner-1',
+  name: 'Boulangerie',
+  email: '',
+  phone: '',
+  city: '',
+);
+
 class _Followed implements FollowedMerchantsRepository {
   _Followed(this.ids, {this.fail = false, this.delay = Duration.zero});
   final List<String> ids;
@@ -130,15 +139,9 @@ class _Harness {
           merchantPromotionsProvider
               .overrideWith((ref) async => [_offlinePromo()]),
           promotionRepositoryProvider.overrideWithValue(repo),
-          currentMerchantForOwnerProvider.overrideWith(
-            (ref) async => const Merchant(
-              id: 'm1',
-              ownerUid: 'owner-1',
-              name: 'Boulangerie',
-              email: '',
-              phone: '',
-              city: '',
-            ),
+          currentMerchantForOwnerProvider.overrideWith((ref) async => _m1),
+          merchantByIdLookupProvider.overrideWithValue(
+            (id) async => Right(id == _m1.id ? _m1 : null),
           ),
           notifyFollowersOfPromotionProvider.overrideWithValue(
             NotifyFollowersOfPromotion(

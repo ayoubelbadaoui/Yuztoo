@@ -98,7 +98,7 @@ class _Harness {
       loyaltyRepo: _Loyalty(),
       isOwner: (_, __) async => true,
     ),
-    resolvePublisher: () async => publisher,
+    resolvePublisher: (_) async => publisher,
   );
 }
 

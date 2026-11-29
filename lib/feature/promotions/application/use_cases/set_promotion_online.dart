@@ -4,7 +4,8 @@ import '../../../client_notification/application/use_cases/notify_followers_of_p
 import '../../domain/entities/promotion.dart';
 import 'update_promotion.dart';
 
-/// The merchant whose followers receive the notification.
+/// The store whose followers receive the notification: always the store the
+/// promotion belongs to ([Promotion.merchantId]).
 typedef PromotionPublisher = ({String id, String name});
 
 /// Outcome of switching a promotion on or off.
@@ -43,14 +44,18 @@ class SetPromotionOnline {
   const SetPromotionOnline({
     required UpdatePromotion updatePromotion,
     required NotifyFollowersOfPromotion notifyFollowers,
-    required Future<PromotionPublisher?> Function() resolvePublisher,
+    required Future<PromotionPublisher?> Function(String merchantId)
+        resolvePublisher,
   })  : _update = updatePromotion,
         _notify = notifyFollowers,
         _resolvePublisher = resolvePublisher;
 
   final UpdatePromotion _update;
   final NotifyFollowersOfPromotion _notify;
-  final Future<PromotionPublisher?> Function() _resolvePublisher;
+  /// Loads a store by id. Never the owner's currently selected store: the
+  /// selection can change while a publication is in flight.
+  final Future<PromotionPublisher?> Function(String merchantId)
+      _resolvePublisher;
 
   Future<PromotionToggleResult> call({
     required Promotion promotion,
@@ -77,6 +82,9 @@ class SetPromotionOnline {
   }
 
   /// Delivery only — never touches the promotion document.
+  ///
+  /// The promotion's persisted [Promotion.merchantId] decides the publisher,
+  /// the ownership check, the followers and the notification identity.
   Future<PromotionDelivery> notifyFollowers({
     required Promotion promotion,
     required String callerUid,
@@ -86,14 +94,19 @@ class SetPromotionOnline {
       return const PromotionDeliveryNotAttempted(
           UnexpectedFailure(message: 'Session expirée — reconnectez-vous.'));
     }
+    final storeId = promotion.merchantId;
+    if (storeId.isEmpty) {
+      return const PromotionDeliveryNotAttempted(
+          UnexpectedFailure(message: 'Commerce introuvable.'));
+    }
     final PromotionPublisher? publisher;
     try {
-      publisher = await _resolvePublisher();
+      publisher = await _resolvePublisher(storeId);
     } catch (e, st) {
       return PromotionDeliveryNotAttempted(UnexpectedFailure(
           message: 'Commerce introuvable.', cause: e, stackTrace: st));
     }
-    if (publisher == null) {
+    if (publisher == null || publisher.id != storeId) {
       return const PromotionDeliveryNotAttempted(
           UnexpectedFailure(message: 'Commerce introuvable.'));
     }
