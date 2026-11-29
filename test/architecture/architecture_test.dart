@@ -93,9 +93,71 @@ void main() {
     });
 
     test('generated outputs are excluded as sources', () {
-      expect(g.files.where(ImportGraph.isGenerated), isEmpty);
-      expect(File('lib/firebase_options.dart').existsSync(), isTrue);
-      expect(g.files, isNot(contains('firebase_options.dart')));
+      expect(
+          g.files.where((f) =>
+              ImportGraph.isGenerated(f, File('lib/$f').readAsStringSync())),
+          isEmpty);
+      for (final generated in [
+        'firebase_options.dart',
+        'feature/merchant/domain/entities/merchant.freezed.dart',
+        'l10n/app_localizations.dart',
+      ]) {
+        expect(File('lib/$generated').existsSync(), isTrue, reason: generated);
+        expect(g.files, isNot(contains(generated)));
+      }
+    });
+
+    group('W11 directive forms cannot bypass the checks', () {
+      late Directory tmp;
+      ImportGraph fixture(Map<String, String> files) {
+        tmp = Directory.systemTemp.createTempSync('arch_fixture');
+        for (final MapEntry(key: path, value: text) in files.entries) {
+          File('${tmp.path}/$path')
+            ..createSync(recursive: true)
+            ..writeAsStringSync(text);
+        }
+        return ImportGraph.load(tmp.path);
+      }
+
+      tearDown(() => tmp.deleteSync(recursive: true));
+
+      test('double-quoted, package and conditional URIs are all resolved', () {
+        final f = fixture({
+          'core/a.dart': 'import "package:flutter_yuztoo/feature/x/b.dart";\n'
+              "import 'package:flutter/foundation.dart'\n"
+              "    if (dart.library.io) '../feature/y/c.dart'\n"
+              '    if (dart.library.html == "true") "../feature/z/d.dart";\n'
+              "export '../feature/w/e.dart' show E;\n",
+        });
+        expect(
+            f.dependenciesOf('core/a.dart').keys,
+            containsAll([
+              'feature/x/b.dart',
+              'feature/y/c.dart',
+              'feature/z/d.dart',
+              'feature/w/e.dart',
+            ]));
+        expect(f.externalImportsOf('core/a.dart'),
+            contains('package:flutter/foundation.dart'));
+      });
+
+      test('a hand-written *.g.dart is a source; a generated one is not', () {
+        final f = fixture({
+          'core/sneak.g.dart': "import '../feature/x/b.dart';\n",
+          'core/real.g.dart':
+              '// GENERATED CODE - DO NOT MODIFY BY HAND\npart of "x.dart";\n',
+        });
+        expect(f.files, contains('core/sneak.g.dart'));
+        expect(f.files, isNot(contains('core/real.g.dart')));
+      });
+
+      test('parts take their owner (double-quoted part of)', () {
+        final f = fixture({
+          'core/lib.dart': "part 'lib_part.dart';\n",
+          'core/lib_part.dart': 'part of "lib.dart";\n',
+        });
+        expect(f.ownerOf('core/lib_part.dart'), 'core/lib.dart');
+      });
     });
 
     test('indirect edges follow export chains', () {
@@ -110,8 +172,7 @@ void main() {
       expect(coreToFeature(g), isEmpty);
     });
 
-    test('W10-A2 no application library exports presentation (UI barrels)',
-        () {
+    test('W10-A2 no application library exports presentation (UI barrels)', () {
       final barrels = [
         for (final lib in g.libraries)
           if (Location.of(lib).layer == 'application')
