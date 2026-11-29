@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_yuztoo/core/domain/core/either.dart';
+import 'package:flutter_yuztoo/core/infrastructure/ble_proximity_notifier.dart';
 import 'package:flutter_yuztoo/core/infrastructure/firebase_providers.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/auth_controller.dart';
@@ -106,16 +107,38 @@ class FakeUserRepository implements UserRepository {
   Future<Result<Map<String, bool>?>> getUserRoles(String uid) async =>
       const Right({'client': true});
   bool onboardingDone = false;
+  bool merchantOnboardingDone = false;
   @override
   Future<Result<bool?>> isClientOnboardingCompleted(String uid) async =>
       Right(onboardingDone);
   @override
   Future<Result<bool?>> isMerchantOnboardingCompleted(String uid) async =>
-      const Right(false);
+      Right(merchantOnboardingDone);
   @override
   Future<Result<Unit>> patchUserDocument(String uid) async => const Right(unit);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// BLE without radios: records starts / stops / re-arms; detections are
+/// pushed by the test.
+class FakeBleProximity extends BleProximityNotifier {
+  FakeBleProximity(this.effects) : super(firestore: FakeFirebaseFirestore());
+  final SideEffects effects;
+  final _detections = StreamController<BleClientDetection>.broadcast();
+
+  void detect(String clientId) =>
+      _detections.add(BleClientDetection(clientId: clientId));
+  @override
+  Stream<BleClientDetection> get detections => _detections.stream;
+  @override
+  Future<void> startAsMerchant() async => effects.add('ble:merchant');
+  @override
+  Future<void> startAsClient(String uid) async => effects.add('ble:client');
+  @override
+  Future<void> stop() async => effects.add('ble:stop');
+  @override
+  void resetAfterDetection() => effects.add('ble:reset');
 }
 
 /// The real service talks to FirebaseMessaging + Firestore (no backend here).
@@ -156,6 +179,7 @@ class ShellHarness {
   final users = FakeUserRepository();
   late final fcm = FakeFcmTokenService(effects);
   final firestore = FakeFirebaseFirestore();
+  late final ble = FakeBleProximity(effects);
 
   Widget app() => ProviderScope(
         overrides: [
@@ -176,6 +200,7 @@ class ShellHarness {
           hasLinkedMerchantAccountProvider.overrideWith((ref) async => false),
           fcmTokenServiceProvider.overrideWithValue(fcm),
           firebaseFirestoreProvider.overrideWithValue(firestore),
+          bleProximityProvider.overrideWith((ref) => ble),
           ...extraOverrides,
         ],
         child: const YuztooApp(),

@@ -56,8 +56,56 @@ class _RootShellState extends ConsumerState<_RootShell>
   StreamSubscription<BleClientDetection>? _bleDetectionSub;
   ProviderSubscription<AsyncValue<List<ActiveValidationRequest>>>?
       _activeValidationSub;
-  bool _activeValidationSheetOpen = false;
-  final Set<String> _handledActiveValidationKeys = <String>{};
+
+  /// Merchant passage validation decisions; this State presents the sheet.
+  late final MerchantValidationCoordinator _validation =
+      MerchantValidationCoordinator(
+    shell: MerchantValidationShell(
+      isActive: () => mounted,
+      signedIn: () => ref.read(authStateProvider) is Authenticated,
+      inMerchantShell: () => _role == UserRole.merchant,
+      hasMerchantAccount: () =>
+          ref.read(merchant_providers.hasLinkedMerchantAccountProvider.future),
+      switchToMerchantShell: _switchToMerchant,
+      ensureListening: _ensureMerchantPassageListener,
+      showCommunityTab: () {
+        if (_activeTab != 'communaute' && mounted) {
+          setState(() => _activeTab = 'communaute');
+        }
+      },
+      present: (request) => openMerchantPassageValidation(
+        ref: ref,
+        context: context,
+        merchant: request.merchant,
+        session: request.session,
+      ),
+    ),
+    readMerchant: () =>
+        ref.read(merchant_providers.currentMerchantForOwnerProvider.future),
+    cachedMerchant: () => ref
+        .read(merchant_providers.currentMerchantForOwnerProvider)
+        .valueOrNull,
+    readClientSession: (merchantId, clientUid) async {
+      final result = await ref
+          .read(activeValidationRepositoryProvider)
+          .getClientSession(merchantId: merchantId, clientUid: clientUid);
+      return result.fold((_) => null, (s) => s);
+    },
+    readProgress: (merchantId, clientUid) => ref
+        .read(clientLoyaltyRepositoryProvider)
+        .readProgress(merchantId, clientUid),
+    confirm: (merchant, session) async {
+      final result = await ref.read(confirmActiveValidationProvider).call(
+            actingOwnerUid: merchant.ownerUid,
+            merchant: merchant,
+            session: session,
+          );
+      return result.fold((_) => false, (_) => true);
+    },
+    refreshQueue: () => ref.invalidate(merchantActiveValidationQueueProvider),
+    currentQueue: () =>
+        ref.read(merchantActiveValidationQueueProvider).valueOrNull,
+  );
 
   /// Shop link received before auth / main shell is ready (cold start or
   /// login); persisted 24h so it survives a cold start mid-onboarding.
@@ -82,11 +130,6 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// Opening it there would leave onboarding half done (notifications screen
   /// over an unfinished profile); it is replayed once onboarding completes.
   ShellPush? _deferredPush;
-
-  /// Manual passage validation push received before merchant shell / queue ready.
-  String? _pendingPassageValidationClientUid;
-  String? _pendingPassageValidationMerchantId;
-  bool _passageValidationPushInFlight = false;
 
   @override
   void initState() {
@@ -1037,118 +1080,22 @@ class _RootShellState extends ConsumerState<_RootShell>
     _startActiveValidationListener();
   }
 
-  void _handlePassageValidationPush(PassageRequestPush push) {
-    if (push.clientUid.isEmpty) return;
-    _pendingPassageValidationClientUid = push.clientUid;
-    _pendingPassageValidationMerchantId = push.merchantId;
-    unawaited(_consumePendingPassageValidationPush());
-  }
-
-  void _clearPendingPassageValidationPush() {
-    _pendingPassageValidationClientUid = null;
-    _pendingPassageValidationMerchantId = null;
-  }
-
-  /// Opens the validation sheet from a passage-request push (background,
-  /// killed app, or foreground). Switches to merchant role when needed and
-  /// fetches the Firestore session directly when the queue stream lags.
-  Future<void> _consumePendingPassageValidationPush() async {
-    if (_passageValidationPushInFlight) return;
-    final clientUid = _pendingPassageValidationClientUid;
-    if (clientUid == null || clientUid.isEmpty) return;
-
-    _passageValidationPushInFlight = true;
-    try {
-      if (!mounted) return;
-      final authState = ref.read(authStateProvider);
-      if (authState is! Authenticated) return;
-
-      if (_role != UserRole.merchant) {
-        var hasMerchant = false;
-        try {
-          hasMerchant = await ref
-              .read(merchant_providers.hasLinkedMerchantAccountProvider.future);
-        } catch (_) {}
-        if (!hasMerchant) {
-          _clearPendingPassageValidationPush();
-          return;
-        }
-        await _switchToMerchant();
-        if (!mounted || _role != UserRole.merchant) return;
-      }
-
-      _ensureMerchantPassageListener();
-
-      final merchant = await ref.read(
-        merchant_providers.currentMerchantForOwnerProvider.future,
+  void _handlePassageValidationPush(PassageRequestPush push) =>
+      _validation.passageRequested(
+        clientUid: push.clientUid,
+        merchantId: push.merchantId,
       );
-      if (!mounted || merchant == null) return;
 
-      final pushMerchantId = _pendingPassageValidationMerchantId;
-      if (pushMerchantId != null &&
-          pushMerchantId.isNotEmpty &&
-          merchant.id != pushMerchantId) {
-        _clearPendingPassageValidationPush();
-        return;
-      }
-
-      if (_activeValidationSheetOpen) return;
-
-      ActiveValidationRequest? session;
-      final repo = ref.read(activeValidationRepositoryProvider);
-      for (var attempt = 0; attempt < 8; attempt++) {
-        final result = await repo.getClientSession(
-          merchantId: merchant.id,
-          clientUid: clientUid,
-        );
-        session = result.fold((_) => null, (s) => s);
-        if (session != null && session.isAwaiting && !session.isExpired) {
-          break;
-        }
-        session = null;
-        if (attempt < 7) {
-          await Future<void>.delayed(const Duration(milliseconds: 400));
-        }
-        if (!mounted) return;
-      }
-
-      if (session == null || !session.isAwaiting || session.isExpired) {
-        return;
-      }
-      if (session.isBle) {
-        _clearPendingPassageValidationPush();
-        return;
-      }
-
-      _clearPendingPassageValidationPush();
-
-      if (await _isSessionAutoConfirmed(merchant, session)) return;
-      if (!mounted) return;
-
-      final key = _activeValidationSessionKey(session);
-      if (_handledActiveValidationKeys.contains(key)) return;
-      _handledActiveValidationKeys.add(key);
-
-      if (_activeTab != 'communaute' && mounted) {
-        setState(() => _activeTab = 'communaute');
-      }
-
-      await _openActiveValidationSheet(session);
-    } finally {
-      _passageValidationPushInFlight = false;
-    }
-  }
-
-  /// Subscribes to merchant-side live validation requests. When a new
-  /// 'awaiting' session appears, pops the smart-form sheet on top of any
-  /// screen. Serializes overlapping requests with [_activeValidationSheetOpen].
+  /// Subscribes to merchant-side live validation requests; the coordinator
+  /// decides which awaiting session pops the smart-form sheet (one at a time).
   void _startActiveValidationListener() {
     _activeValidationSub?.close();
+    _validation.start();
     _activeValidationSub =
         ref.listenManual<AsyncValue<List<ActiveValidationRequest>>>(
       merchantActiveValidationQueueProvider,
       (previous, next) {
-        next.whenData(_onActiveValidationQueue);
+        next.whenData(_validation.onQueue);
       },
       fireImmediately: true,
     );
@@ -1157,124 +1104,7 @@ class _RootShellState extends ConsumerState<_RootShell>
   void _stopActiveValidationListener() {
     _activeValidationSub?.close();
     _activeValidationSub = null;
-    _handledActiveValidationKeys.clear();
-    _activeValidationSheetOpen = false;
-  }
-
-  String _activeValidationSessionKey(ActiveValidationRequest session) =>
-      '${session.merchantId}__${session.clientUid}__'
-      '${session.createdAt?.millisecondsSinceEpoch ?? 0}';
-
-  void _onActiveValidationQueue(List<ActiveValidationRequest> queue) {
-    if (!mounted) return;
-
-    final pendingUid = _pendingPassageValidationClientUid;
-    if (pendingUid != null && !_activeValidationSheetOpen) {
-      for (final session in queue) {
-        if (session.clientUid != pendingUid) continue;
-        if (!session.isAwaiting || session.isExpired || session.isBle) continue;
-        _clearPendingPassageValidationPush();
-        final key = _activeValidationSessionKey(session);
-        if (_handledActiveValidationKeys.contains(key)) return;
-        _handledActiveValidationKeys.add(key);
-        _openActiveValidationSheet(session);
-        return;
-      }
-    }
-
-    if (_activeValidationSheetOpen) return;
-    for (final session in queue) {
-      if (!session.isAwaiting || session.isExpired) continue;
-      // BLE sessions require explicit merchant proximity confirmation
-      // (detection sheet or « Valider un passage »), not a shell auto-popup.
-      if (session.isBle) continue;
-      final key = _activeValidationSessionKey(session);
-      if (_handledActiveValidationKeys.contains(key)) continue;
-      _handledActiveValidationKeys.add(key);
-      final merchant = ref
-          .read(merchant_providers.currentMerchantForOwnerProvider)
-          .valueOrNull;
-      if (merchant != null &&
-          merchant.id == session.merchantId &&
-          isAutomaticPassageAllowedForMerchant(merchant)) {
-        unawaited(_autoConfirmOrOpenPassageSession(session, merchant, key));
-        continue;
-      }
-      _openActiveValidationSheet(session);
-      break; // Open one at a time; the next will be picked up on close.
-    }
-  }
-
-  Future<bool> _isSessionAutoConfirmed(
-    Merchant merchant,
-    ActiveValidationRequest session,
-  ) async {
-    ClientMerchantLoyaltyProgress? progress;
-    try {
-      progress = await ref
-          .read(clientLoyaltyRepositoryProvider)
-          .readProgress(merchant.id, session.clientUid);
-    } catch (_) {}
-    return isPassageSessionAutoConfirmed(
-      merchant: merchant,
-      session: session,
-      clientProgress: progress,
-    );
-  }
-
-  /// Automatic mode: confirm immediately when nothing has to be entered
-  /// (the backend races us on the same transaction guard — only one wins).
-  /// Amount-based programmes still need the merchant's form.
-  Future<void> _autoConfirmOrOpenPassageSession(
-    ActiveValidationRequest session,
-    Merchant merchant,
-    String key,
-  ) async {
-    if (!await _isSessionAutoConfirmed(merchant, session)) {
-      if (!mounted) return;
-      if (_activeValidationSheetOpen) {
-        // Picked up again when the open sheet closes and the queue re-runs.
-        _handledActiveValidationKeys.remove(key);
-        return;
-      }
-      await _openActiveValidationSheet(session);
-      return;
-    }
-    final result = await ref.read(confirmActiveValidationProvider).call(
-          actingOwnerUid: merchant.ownerUid,
-          merchant: merchant,
-          session: session,
-        );
-    result.fold(
-      (_) {},
-      (_) {
-        ref.invalidate(merchantActiveValidationQueueProvider);
-      },
-    );
-  }
-
-  Future<void> _openActiveValidationSheet(
-    ActiveValidationRequest session,
-  ) async {
-    final merchant = await ref.read(
-      merchant_providers.currentMerchantForOwnerProvider.future,
-    );
-    if (!mounted || merchant == null || merchant.id != session.merchantId) {
-      return;
-    }
-    _activeValidationSheetOpen = true;
-    await openMerchantPassageValidation(
-      ref: ref,
-      context: context,
-      merchant: merchant,
-      session: session,
-    );
-    if (!mounted) return;
-    _activeValidationSheetOpen = false;
-    // Re-process the queue in case another request landed while the sheet
-    // was open — the provider always holds the current state.
-    final next = ref.read(merchantActiveValidationQueueProvider).valueOrNull;
-    if (next != null) _onActiveValidationQueue(next);
+    _validation.stop();
   }
 
   /// Called when a client is detected nearby. Shows the confirmation sheet on
@@ -1284,7 +1114,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     final merchant = ref
         .read(merchant_providers.currentMerchantForOwnerProvider)
         .valueOrNull;
-    if (merchant == null || !isAutomaticPassageAllowedForMerchant(merchant)) {
+    if (!MerchantValidationCoordinator.presentsBleDetection(merchant)) {
       ref.read(bleProximityProvider.notifier).resetAfterDetection();
       return;
     }

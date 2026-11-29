@@ -448,4 +448,40 @@ void main() {
       });
     }
   });
+
+  group('W09 merchant BLE lifecycle', () {
+    testWidgets(
+        'W09-V1 BLE reconnect on resume keeps one detection listener; pause '
+        'stops it', (t) async {
+      final h = ShellHarness();
+      h.users.merchantOnboardingDone = true;
+      await h.boot(t);
+      h.auth.emitUser('owner', roles: const {'merchant': true});
+      await settle(t, 3);
+      h.users.releaseRole('owner', UserRole.merchant);
+      await settle(t, 20);
+      expect(h.effects, contains('ble:merchant'));
+
+      for (var i = 0; i < 2; i++) {
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await settle(t, 3);
+      }
+      h.effects.removeWhere((e) => e == 'ble:reset');
+      h.ble.detect('c1'); // no automatic-mode merchant: re-armed, no sheet
+      await settle(t, 3);
+      expect(h.effects.where((e) => e == 'ble:reset'), hasLength(1),
+          reason: 'one listener after reconnects');
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await settle(t, 3);
+      expect(h.effects.last, 'ble:stop');
+      h.ble.detect('c2');
+      await settle(t, 3);
+      expect(h.effects.where((e) => e == 'ble:reset'), hasLength(1),
+          reason: 'paused: no listener');
+    });
+  });
 }
+
