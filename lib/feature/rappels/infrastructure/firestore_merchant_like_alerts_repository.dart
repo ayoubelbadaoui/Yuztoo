@@ -82,13 +82,26 @@ class FirestoreMerchantLikeAlertsRepository
       }
     }
 
+    // A listener error (permission-denied, unavailable…) goes into the
+    // stream — callers render it as "no likes" — and is logged as a
+    // non-fatal. Without onError it escaped as an uncaught zone error, which
+    // Crashlytics records as a fatal crash.
+    void fail(String source, Object error, StackTrace st) {
+      LoggerService.logError(
+        'Like alerts listener failed source=$source merchant=$merchantId',
+        error: error,
+        stackTrace: st,
+      );
+      if (!controller.isClosed) controller.addError(error, st);
+    }
+
     final subs = <StreamSubscription<dynamic>>[
       _merchant(merchantId).snapshots().listen((snap) {
         final ts = snap.data()?[_seenAtField];
         seenAt = ts is Timestamp ? ts.toDate() : null;
         merchantReady = true;
         unawaited(emit());
-      }),
+      }, onError: (Object e, StackTrace st) => fail('merchant', e, st)),
       _promoLikes(merchantId)
           .orderBy('created_at', descending: true)
           .limit(_fetchPerSource)
@@ -96,7 +109,7 @@ class FirestoreMerchantLikeAlertsRepository
           .listen((snap) {
         promoDocs = snap.docs;
         unawaited(emit());
-      }),
+      }, onError: (Object e, StackTrace st) => fail('promotion_likes', e, st)),
       _newsLikes(merchantId)
           .orderBy('created_at', descending: true)
           .limit(_fetchPerSource)
@@ -104,7 +117,7 @@ class FirestoreMerchantLikeAlertsRepository
           .listen((snap) {
         newsDocs = snap.docs;
         unawaited(emit());
-      }),
+      }, onError: (Object e, StackTrace st) => fail('news_photo_likes', e, st)),
     ];
 
     controller.onCancel = () async {
