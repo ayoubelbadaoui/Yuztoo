@@ -59,6 +59,11 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// tag's URL arrives here and is funneled through the same vitrine deep-link
   /// path as a QR scan so the passage registers automatically.
   static const MethodChannel _nfcChannel = MethodChannel('com.yuztoo.app/nfc');
+
+  /// The shell State whose handler is installed on [_nfcChannel]. A replaced
+  /// shell is disposed after its successor's initState, so dispose may only
+  /// remove the handler it installed itself.
+  static _RootShellState? _nfcHandlerOwner;
   StreamSubscription<RemoteMessage>? _fcmForegroundSub;
   StreamSubscription<RemoteMessage>? _fcmOpenedAppSub;
   StreamSubscription<Map<String, dynamic>?>? _notifTapSub;
@@ -235,6 +240,7 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// via [NfcService] / Core NFC, so there is no native channel to bind to).
   void _setupNfcChannel() {
     if (defaultTargetPlatform != TargetPlatform.android) return;
+    _nfcHandlerOwner = this;
     _nfcChannel.setMethodCallHandler((call) async {
       if (call.method == 'onNfcLink') {
         final url = call.arguments;
@@ -299,6 +305,10 @@ class _RootShellState extends ConsumerState<_RootShell>
     _activeValidationSub?.close();
     _authStateSub?.close();
     _oauthSignupSub?.close();
+    if (identical(_nfcHandlerOwner, this)) {
+      _nfcChannel.setMethodCallHandler(null);
+      _nfcHandlerOwner = null;
+    }
     super.dispose();
   }
 
@@ -928,6 +938,47 @@ class _RootShellState extends ConsumerState<_RootShell>
     }
   }
 
+  /// Number of the latest [_handleAuthenticatedUser] run.
+  int _authRoutingRun = 0;
+
+  /// Whether routing run [run] for [uid] may still act after an await.
+  ///
+  /// False — and the run must stop with no side effect (no route, no
+  /// sign-out, no role cache) — when a newer run started or another account
+  /// is signed in. When the session it was started for has ended, the run
+  /// also routes to role selection: the Unauthenticated branch deliberately
+  /// waits while splash routing is in progress (brief null ticks), so nobody
+  /// else would.
+  bool _routingRunOwnsSession(int run, String uid) {
+    if (!mounted) {
+      _isNavigatingToHome = false;
+      return false;
+    }
+    if (run != _authRoutingRun) return false;
+    final now = ref.read(authControllerProvider);
+    if (now is Authenticated) {
+      if (now.user.id == uid) return true;
+      // Another account, and no run started for it (OTP / OAuth pending
+      // gate): release the flag so its own routing is not skipped.
+      _isNavigatingToHome = false;
+      return false;
+    }
+    if (now is! Unauthenticated) return true; // loading / transient error
+    _isNavigatingToHome = false;
+    if (_authScreen == ScreenId.splash || _authScreen == null) {
+      setState(() {
+        _authScreen = ScreenId.roleSelection;
+        _nestedStack.clear();
+        _role = null;
+      });
+      unawaited(_stopMerchantRealtimeServices());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tryConsumePendingVitrineLink();
+      });
+    }
+    return false;
+  }
+
   /// Handle authenticated user - compute role and navigate
   /// Handles delays gracefully without showing errors
   /// Keeps splash screen until navigation is ready to prevent flicker
@@ -938,6 +989,8 @@ class _RootShellState extends ConsumerState<_RootShell>
       _isNavigatingToHome = false;
       return;
     }
+    final run = ++_authRoutingRun;
+    bool owns() => _routingRunOwnsSession(run, user.id);
 
     // Register FCM token for this device so push notifications work.
     unawaited(
@@ -994,6 +1047,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         }
         if (role != null) break;
       }
+      if (!owns()) return;
 
       // No `/users/{uid}` (e.g. brand-new Google/Apple account). Never trust role
       // cache alone — that produced a ghost session. OAuth signup sets
@@ -1017,6 +1071,7 @@ class _RootShellState extends ConsumerState<_RootShell>
           }
           if (hasFirestoreProfile) break;
         }
+        if (!owns()) return;
 
         if (!hasFirestoreProfile &&
             ref.read(oauthFirestoreProfilePendingProvider)) {
@@ -1048,6 +1103,7 @@ class _RootShellState extends ConsumerState<_RootShell>
             try {
               await ref.read(fcmTokenServiceProvider).clearToken(user.id);
             } catch (_) {}
+            if (!owns()) return;
             await ref.read(signOutProvider).call();
             if (!mounted) return;
             setState(() {
@@ -1073,12 +1129,14 @@ class _RootShellState extends ConsumerState<_RootShell>
         role ??= ref.read(oauthSignupIntendedRoleProvider);
         role ??= freshOAuthRole;
       }
+      if (!owns()) return;
 
       if (role == null && freshOAuthRole != null && mounted) {
         role = await resolveRoleAfterFreshOAuthSignup(
           fetchRole: () => getUserRole.call(user.id),
           intendedRole: freshOAuthRole,
         );
+        if (!owns()) return;
       }
 
       // If no fallback role exists (first app open + fresh install), wait only
@@ -1090,6 +1148,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         var elapsed = 0;
         while (role == null && elapsed < maxExtraWaitMs && mounted) {
           await Future.delayed(const Duration(milliseconds: stepMs));
+          if (!owns()) return;
           elapsed += stepMs;
           try {
             final roleResult = await getUserRole
@@ -1102,6 +1161,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         }
         role ??= freshOAuthRole;
       }
+      if (!owns()) return;
 
       // If we still have no role after cache fallback, deny session.
       if (role == null) {
@@ -1109,6 +1169,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         try {
           await ref.read(fcmTokenServiceProvider).clearToken(user.id);
         } catch (_) {}
+        if (!owns()) return;
         await ref.read(signOutProvider).call();
         if (!mounted) return;
         setState(() {
@@ -1126,6 +1187,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       }
 
       role = await _resolveRoleForSession(user.id, role);
+      if (!owns()) return;
 
       // Determine target screen based strictly on Firestore role + onboarding.
       ScreenId targetScreen;
@@ -1149,6 +1211,7 @@ class _RootShellState extends ConsumerState<_RootShell>
             ? ScreenId.merchantStorefront
             : ScreenId.merchantProfileForm;
       }
+      if (!owns()) return;
 
       // Now navigate to home screen (we were on splash, so this is safe)
       if (mounted) {
@@ -1160,6 +1223,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         if (!dualProfile && role == UserRole.client) {
           dualProfile = await ref
               .read(merchant_providers.hasLinkedMerchantAccountProvider.future);
+          if (!owns()) return;
         }
         setState(() {
           _authScreen = targetScreen;
@@ -1193,6 +1257,7 @@ class _RootShellState extends ConsumerState<_RootShell>
         _isNavigatingToHome = false;
         return;
       }
+      if (!owns()) return;
 
       try {
         try {

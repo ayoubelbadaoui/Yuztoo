@@ -75,7 +75,6 @@ import 'feature/client_notification/application/providers.dart'
 import 'feature/client_notification/application/notification_permission_prompt.dart';
 import 'feature/client_notification/infrastructure/fcm_token_service.dart';
 import 'feature/client_notification/infrastructure/notification_service.dart';
-import 'core/config/vitrine_qr_config.dart';
 import 'feature/yuztoo_contact/presentation/yuztoo_contact_screen.dart';
 import 'feature/force_update/application/providers.dart' as force_update;
 import 'feature/force_update/presentation/force_update_gate.dart';
