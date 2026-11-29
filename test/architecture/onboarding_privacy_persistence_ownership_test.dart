@@ -43,7 +43,8 @@ List<String> _violations(List<String> paths, RegExp rule) => [
     ];
 
 void main() {
-  test('W07-A1 drafts + privacy: no SDK / preference / file imports in '
+  test(
+      'W07-A1 drafts + privacy: no SDK / preference / file imports in '
       'application and privacy UI', () {
     final v = _violations(_sdkFree, _sdk);
     expect(v, isEmpty, reason: v.join('\n'));
