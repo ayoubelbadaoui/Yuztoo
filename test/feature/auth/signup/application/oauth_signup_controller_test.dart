@@ -160,9 +160,9 @@ void main() {
       'hints',
       'state:OAuthSignupError',
     ]);
-    expect((c.debugState as OAuthSignupError).message,
+    expect((c.state as OAuthSignupError).message,
         AuthErrorMapper.displayMessage(failure));
-    expect((c.debugState as OAuthSignupError).authUser, isNull);
+    expect((c.state as OAuthSignupError).authUser, isNull);
   });
 
   test(
@@ -195,7 +195,7 @@ void main() {
       'provider:google',
       'state:OAuthSignupNeedsCompletion',
     ]);
-    expect((c.debugState as OAuthSignupNeedsCompletion).needsName, isTrue);
+    expect((c.state as OAuthSignupNeedsCompletion).needsName, isTrue);
   });
 
   test(
@@ -247,7 +247,7 @@ void main() {
         await c.startGoogle();
         await c.submitCompletion(role: UserRole.client, phoneE164: '+33600');
       }
-      final err = c.debugState as OAuthSignupError;
+      final err = c.state as OAuthSignupError;
       expect(err.message, AuthErrorMapper.displayMessage(failure));
       expect((err.authUser, err.needsName, err.provider),
           (_user, expectNeedsName, provider));
@@ -255,7 +255,7 @@ void main() {
       expect(log, isNot(contains('pending:false')),
           reason: 'profile still not written');
       c.dismissError();
-      final back = c.debugState as OAuthSignupNeedsCompletion;
+      final back = c.state as OAuthSignupNeedsCompletion;
       expect((back.authUser, back.needsName, back.provider),
           (_user, expectNeedsName, provider));
     }
@@ -267,8 +267,8 @@ void main() {
         const OAuthSignupOutcomeFailure(failure: AccountDisabledFailure()));
     await c.startGoogle();
     c.dismissError();
-    expect(c.debugState, isA<OAuthSignupIdle>());
+    expect(c.state, isA<OAuthSignupIdle>());
     c.dismissError(); // not an error: no-op
-    expect(c.debugState, isA<OAuthSignupIdle>());
+    expect(c.state, isA<OAuthSignupIdle>());
   });
 }
