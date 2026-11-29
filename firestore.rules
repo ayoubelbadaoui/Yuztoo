@@ -385,6 +385,26 @@ service cloud.firestore {
     // legacy client-side create path (writing pending_passages = 1) is gone —
     // there is no pending state anymore. Pending sessions live in the
     // `active_validations` subcollection until the merchant submits the form.
+    // A client's first welcome-bon claim, before any passage: exactly the
+    // fields claimWelcomeBon writes, all stamped now, counters at zero.
+    function loyaltyClientWelcomeClaimCreateValid(merchantId) {
+      let r = request.resource.data;
+      let shop = get(/databases/$(database)/documents/merchants/$(merchantId)).data;
+      let fields = ['first_visit_at', 'welcome_bon_claimed_at',
+          'validated_passages', 'cumulative_spend_euros', 'updated_at'];
+      return r.keys().hasOnly(fields)
+        && r.keys().hasAll(fields)
+        && r.validated_passages == 0
+        && r.cumulative_spend_euros == 0
+        && r.first_visit_at == request.time
+        && r.welcome_bon_claimed_at == request.time
+        && r.updated_at == request.time
+        && shop.get('loyalty_enabled', false) == true
+        && shop.get('loyalty_program', {}).get('program_enabled', true) != false
+        && shop.get('welcome_gift_description', '') is string
+        && shop.get('welcome_gift_description', '').trim().size() > 0;
+    }
+
     function loyaltyClientMerchantCreateValid() {
       let r = request.resource.data;
       return loyaltyClientDocKeys()
@@ -454,9 +474,15 @@ service cloud.firestore {
       allow read: if isSignedIn()
         && (request.auth.uid == userId || canOperateStore(merchantId));
 
-      // Only the merchant can create — the doc is born on first validation.
-      allow create: if canOperateStore(merchantId)
-        && loyaltyClientMerchantCreateValid();
+      // Staff create the row on a first validation. A client may create only
+      // their OWN row, only as a first welcome-bon claim (no visit yet): zero
+      // counters, claim stamped now, at a shop offering a welcome gift with
+      // loyalty on (mirrors ClaimWelcomeBon / claimWelcomeBon).
+      allow create: if (canOperateStore(merchantId)
+          && loyaltyClientMerchantCreateValid())
+        || (isSignedIn()
+          && request.auth.uid == userId
+          && loyaltyClientWelcomeClaimCreateValid(merchantId));
 
       allow update: if (canOperateStore(merchantId)
           && loyaltyClientPassageCooldownPasses(merchantId))
