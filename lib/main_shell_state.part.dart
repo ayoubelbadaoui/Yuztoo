@@ -47,8 +47,7 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// screen the user had never seen.
   ScreenId _signupReturnScreen = ScreenId.login;
 
-  void _backFromSignup() =>
-      setState(() => _authScreen = _signupReturnScreen);
+  void _backFromSignup() => setState(() => _authScreen = _signupReturnScreen);
 
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _appLinkSubscription;
@@ -405,8 +404,8 @@ class _RootShellState extends ConsumerState<_RootShell>
       final id = prefs.getString(_pendingVitrinePrefsKey);
       if (id == null || id.isEmpty) return;
       final ts = prefs.getInt(_pendingVitrineTimestampKey) ?? 0;
-      final age = DateTime.now()
-          .difference(DateTime.fromMillisecondsSinceEpoch(ts));
+      final age =
+          DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ts));
       if (age.isNegative || age > _pendingVitrineTtl) {
         await prefs.remove(_pendingVitrinePrefsKey);
         await prefs.remove(_pendingVitrineTimestampKey);
@@ -420,7 +419,6 @@ class _RootShellState extends ConsumerState<_RootShell>
         screen: _nestedScreen ?? _authScreen,
         signedIn: ref.read(authControllerProvider) is Authenticated,
       );
-
 
   /// Navigates to a merchant's storefront, optionally deep-linking into a
   /// specific promotion. When [promotionId] is non-null the storefront
@@ -825,8 +823,7 @@ class _RootShellState extends ConsumerState<_RootShell>
       ScreenId.otp,
     };
     if (authState is Authenticated &&
-        ((previous is Authenticated &&
-                previous.user.id == authState.user.id) ||
+        ((previous is Authenticated && previous.user.id == authState.user.id) ||
             (previous is AuthError && _routedUid == authState.user.id)) &&
         _authScreen != null &&
         !preAuthScreens.contains(_authScreen) &&
@@ -1324,9 +1321,8 @@ class _RootShellState extends ConsumerState<_RootShell>
     if (next is OAuthSignupNeedsCompletion) {
       if (_authScreen == ScreenId.oauthCompletion) return;
       setState(() {
-        _oauthCompletionReturnScreen = _authScreen == ScreenId.login
-            ? ScreenId.login
-            : ScreenId.signup;
+        _oauthCompletionReturnScreen =
+            _authScreen == ScreenId.login ? ScreenId.login : ScreenId.signup;
         _authScreen = ScreenId.oauthCompletion;
       });
       return;
@@ -1602,8 +1598,9 @@ class _RootShellState extends ConsumerState<_RootShell>
       final key = _activeValidationSessionKey(session);
       if (_handledActiveValidationKeys.contains(key)) continue;
       _handledActiveValidationKeys.add(key);
-      final merchant =
-          ref.read(merchant_providers.currentMerchantForOwnerProvider).valueOrNull;
+      final merchant = ref
+          .read(merchant_providers.currentMerchantForOwnerProvider)
+          .valueOrNull;
       if (merchant != null &&
           merchant.id == session.merchantId &&
           isAutomaticPassageAllowedForMerchant(merchant)) {
@@ -1691,8 +1688,9 @@ class _RootShellState extends ConsumerState<_RootShell>
   /// top of whatever screen the merchant is currently viewing.
   void _onClientDetected(BleClientDetection detection) {
     if (!mounted) return;
-    final merchant =
-        ref.read(merchant_providers.currentMerchantForOwnerProvider).valueOrNull;
+    final merchant = ref
+        .read(merchant_providers.currentMerchantForOwnerProvider)
+        .valueOrNull;
     if (merchant == null || !isAutomaticPassageAllowedForMerchant(merchant)) {
       ref.read(bleProximityProvider.notifier).resetAfterDetection();
       return;
@@ -2188,11 +2186,11 @@ class _RootShellState extends ConsumerState<_RootShell>
     final hasScrollTarget = nid.isNotEmpty;
     final nonDefaultTab = initialInboxTab != 'alertes';
     if (hasScrollTarget || nonDefaultTab) {
-      ref.read(client_notification_providers.notificationInboxDeepLinkProvider
-              .notifier)
+      ref
+          .read(client_notification_providers
+              .notificationInboxDeepLinkProvider.notifier)
           .state = client_notification_providers.NotificationInboxDeepLink(
-        initialTab:
-            initialInboxTab == 'promos' ? 'promos' : 'alertes',
+        initialTab: initialInboxTab == 'promos' ? 'promos' : 'alertes',
         notificationId: hasScrollTarget ? nid : null,
       );
     } else {
@@ -2413,8 +2411,7 @@ class _RootShellState extends ConsumerState<_RootShell>
     // splash so we keep the branded loading surface instead of coercing to
     // role selection (which broke styling and could feel like a "white" or
     // wrong first paint during slow auth refresh).
-    final currentScreen =
-        _nestedScreen ?? _authScreen ?? ScreenId.splash;
+    final currentScreen = _nestedScreen ?? _authScreen ?? ScreenId.splash;
 
     // Sharper transitions: key forces AnimatedSwitcher to run transition when screen changes,
     // shorter duration reduces fuzzy crossfade, no layout scaling.
@@ -2454,206 +2451,35 @@ class _RootShellState extends ConsumerState<_RootShell>
         child: shellBody,
       );
     }
-    final isStorefront = currentScreen == ScreenId.merchantStorefront;
-    const authBgDark =
-        Color(0xFF0E2A44); // MerchantColors.bgMain – auth + discover pages
-    final isAuthDarkScreen = currentScreen == ScreenId.splash ||
-        currentScreen == ScreenId.roleSelection ||
-        currentScreen == ScreenId.login ||
-        currentScreen == ScreenId.signup ||
-        currentScreen == ScreenId.otp ||
-        currentScreen == ScreenId.clientOnboarding ||
-        currentScreen == ScreenId.merchantProfileForm ||
-        currentScreen == ScreenId.merchantOnboarding ||
-        currentScreen == ScreenId.merchantSubcategorySelection ||
-        currentScreen == ScreenId.merchantBenefits;
-
-    // Screens whose topmost section/header is the app primary color (dark),
-    // so the status bar should match that header for a seamless look.
-    final hasPrimaryHeaderTop = currentScreen == ScreenId.clientHome ||
-        currentScreen == ScreenId.clientProfile ||
-        currentScreen == ScreenId.qrScanner ||
-        currentScreen == ScreenId.loyalty;
-
-    final isRappels = currentScreen == ScreenId.merchantRappels ||
-        currentScreen == ScreenId.merchantNotificationsHub;
-    final isPromotions = currentScreen == ScreenId.merchantPromotions;
-    final isNotificationsAuto =
-        currentScreen == ScreenId.merchantNotificationsAuto;
-    final isMerchantProfile = currentScreen == ScreenId.merchantProfile;
-    final isEFidelite = currentScreen == ScreenId.merchantEFidelite;
-    final isAccountPrefs =
-        currentScreen == ScreenId.merchantAccountPreferences ||
-            currentScreen == ScreenId.merchantSecurity ||
-            currentScreen == ScreenId.merchantDataPrivacy ||
-            currentScreen == ScreenId.merchantProfileSummary ||
-            currentScreen == ScreenId.merchantGratificationConfig ||
-            currentScreen == ScreenId.merchantStorefrontLinks ||
-            currentScreen == ScreenId.merchantStores;
-    final isMerchantClients = currentScreen == ScreenId.merchantClients;
-    final isClientProfile = currentScreen == ScreenId.clientProfile;
-    final isClientHome = currentScreen == ScreenId.clientHome;
-    final isDiscovery = currentScreen == ScreenId.discovery;
-    final isQrScanner = currentScreen == ScreenId.qrScanner;
-    final isStoreProfile = currentScreen == ScreenId.storeProfile;
-    final isNotifications = currentScreen == ScreenId.notifications;
-    final isDarkMerchantScreen = isRappels ||
-        isPromotions ||
-        isNotificationsAuto ||
-        isMerchantProfile ||
-        isEFidelite ||
-        isAccountPrefs ||
-        isMerchantClients;
-    final isClientDarkScreen = isClientProfile ||
-        isClientHome ||
-        isDiscovery ||
-        isQrScanner ||
-        isStoreProfile ||
-        isNotifications ||
-        currentScreen == ScreenId.loyalty;
-    final scaffoldBgColor = isStorefront
-        ? const Color(0xFFFDFBF7) // Storefront background color
-        : isDarkMerchantScreen
-            ? const Color(0xFF0E2A44) // MerchantColors.bgMain
-            : isClientDarkScreen
-                ? const Color(
-                    0xFF0E2A44) // MerchantColors.bgMain – client home, profile, discovery
-                : (isAuthDarkScreen ? authBgDark : Colors.white);
-
-    // Default rule: system bars follow the current background (and bottom nav if present).
-    // IMPORTANT: Use AnnotatedRegion (not SystemChrome.setSystemUIOverlayStyle in build),
-    // so screens that provide their own overlay style (e.g. OTP/Login dark screens)
-    // are not overridden.
-    final statusBarColor = isNotifications ||
-            currentScreen == ScreenId.merchantGratificationConfig
-        ? const Color(0xFF0B1F33) // MerchantColors.bgHeader (match dark header)
-        : isAuthDarkScreen
-            ? authBgDark
-            : (isStorefront
-                ? scaffoldBgColor
-                : (hasPrimaryHeaderTop || isDiscovery || isStoreProfile
-                    ? YColors.primary
-                    : scaffoldBgColor));
-    final systemNavBarColor = (_showBottomNav && _role == UserRole.merchant)
-        ? const Color(0xFF0B1F33) // MerchantColors.bgHeader
-        : (_showBottomNav && _role == UserRole.client)
-            ? const Color(
-                0xFF0B1F33) // same dark nav for client (no white square)
-            : scaffoldBgColor;
-
-    final statusIsLight = statusBarColor.computeLuminance() > 0.5;
-    final navIsLight = systemNavBarColor.computeLuminance() > 0.5;
-
-    final overlayStyle = SystemUiOverlayStyle(
-      statusBarColor: statusBarColor,
-      statusBarIconBrightness:
-          statusIsLight ? Brightness.dark : Brightness.light,
-      // iOS: "brightness of the status bar" == brightness of the *background*
-      statusBarBrightness: statusIsLight ? Brightness.light : Brightness.dark,
-      systemNavigationBarColor: systemNavBarColor,
-      systemNavigationBarIconBrightness:
-          navIsLight ? Brightness.dark : Brightness.light,
-      systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarContrastEnforced: false,
-    );
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: overlayStyle,
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) => _handleSystemBack(didPop),
-        child: Scaffold(
-          backgroundColor: scaffoldBgColor,
-          body: Builder(
-            builder: (context) {
-              final topInset = MediaQuery.of(context).padding.top;
-
-              // Some screens already include their own SafeArea (auth + onboarding + storefront),
-              // so we avoid applying SafeArea twice.
-              final screenHandlesSafeArea =
-                  currentScreen == ScreenId.roleSelection ||
-                      currentScreen == ScreenId.login ||
-                      currentScreen == ScreenId.signup ||
-                      currentScreen == ScreenId.otp ||
-                      currentScreen == ScreenId.clientOnboarding ||
-                      currentScreen == ScreenId.merchantProfileForm ||
-                      currentScreen == ScreenId.merchantOnboarding ||
-                      currentScreen == ScreenId.merchantSubcategorySelection ||
-                      currentScreen == ScreenId.merchantBenefits ||
-                      currentScreen == ScreenId.merchantStorefront ||
-                      currentScreen == ScreenId.merchantRappels ||
-                      currentScreen == ScreenId.merchantNotificationsHub ||
-                      currentScreen == ScreenId.merchantPromotions ||
-                      currentScreen == ScreenId.merchantNotificationsAuto ||
-                      currentScreen == ScreenId.merchantProfile ||
-                      currentScreen == ScreenId.merchantEFidelite ||
-                      currentScreen == ScreenId.merchantAccountPreferences ||
-                      currentScreen == ScreenId.merchantSecurity ||
-                      currentScreen == ScreenId.merchantDataPrivacy ||
-                      currentScreen == ScreenId.merchantProfileSummary ||
-                      currentScreen == ScreenId.merchantStorefrontEditProfile ||
-                      currentScreen == ScreenId.merchantPartners ||
-                      currentScreen == ScreenId.merchantClients ||
-                      currentScreen == ScreenId.clientProfile ||
-                      currentScreen == ScreenId.clientHome ||
-                      currentScreen == ScreenId.discovery ||
-                      currentScreen == ScreenId.qrScanner ||
-                      currentScreen == ScreenId.storeProfile ||
-                      currentScreen == ScreenId.notifications ||
-                      currentScreen == ScreenId.loyalty ||
-                      currentScreen == ScreenId.guestShell;
-
-              // No bottom padding here – same as profile. Each screen adds its own scroll padding
-              // so content stays above the nav. Avoids the visible square/band at the bottom.
-              final content = EdgeSwipeBack(
-                enabled: _canEdgeSwipeBack,
-                onBack: () => _handleSystemBack(false),
-                child: shellBody,
-              );
-
-              return Stack(
-                children: [
-                  if (topInset > 0)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: topInset,
-                      child: Container(color: statusBarColor),
-                    ),
-                  screenHandlesSafeArea
-                      ? content
-                      : SafeArea(
-                          bottom: false,
-                          child: content,
-                        ),
-                ],
-              );
-            },
-          ),
-          bottomNavigationBar: _showBottomNav && _role != null
-              ? YBottomNav(
-                  role: _role!,
-                  activeTab: _activeTab,
-                  onTabChange: _handleTabChange,
-                  notificationBadgeCount: _role == UserRole.client
-                      ? ref.watch(
-                          client_notification_providers
-                              .unreadNotificationCountProvider,
-                        )
-                      : 0,
-                )
-              : null,
-        ),
+    return ShellFrame(
+      chrome: ShellChrome.of(
+        currentScreen,
+        showBottomNav: _showBottomNav,
+        role: _role,
       ),
+      body: shellBody,
+      canEdgeSwipeBack: _canEdgeSwipeBack,
+      onSystemBack: _handleSystemBack,
+      bottomNavigationBar: _showBottomNav && _role != null
+          ? YBottomNav(
+              role: _role!,
+              activeTab: _activeTab,
+              onTabChange: _handleTabChange,
+              notificationBadgeCount: _role == UserRole.client
+                  ? ref.watch(
+                      client_notification_providers
+                          .unreadNotificationCountProvider,
+                    )
+                  : 0,
+            )
+          : null,
     );
   }
 
   Widget _buildScreen() {
     // Nested wins, then auth route. Null [_authScreen] = auth loading surface
     // (same fallback as [build] — must stay splash, not role selection).
-    final currentScreen =
-        _nestedScreen ?? _authScreen ?? ScreenId.splash;
+    final currentScreen = _nestedScreen ?? _authScreen ?? ScreenId.splash;
 
     switch (currentScreen) {
       case ScreenId.splash:
