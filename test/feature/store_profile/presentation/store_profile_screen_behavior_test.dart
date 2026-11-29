@@ -7,11 +7,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/state/auth_state.dart';
 import 'package:flutter_yuztoo/feature/client_home/application/providers.dart';
+import 'package:flutter_yuztoo/feature/loyalty/application/client_loyalty_providers.dart'
+    show pendingDirectVisitCelebrationProvider;
 import 'package:flutter_yuztoo/feature/loyalty/application/use_cases/process_vitrine_scan_visit.dart';
+import 'package:flutter_yuztoo/feature/loyalty/domain/entities/client_merchant_loyalty_progress.dart';
 import 'package:flutter_yuztoo/feature/store_profile/application/providers.dart';
 import 'package:flutter_yuztoo/feature/storefront/presentation/widgets/storefront_colors.dart';
 
@@ -144,6 +146,24 @@ void main() {
       await frames(t);
       expect(find.text('Continuer sans compte'), findsNothing);
       expect(find.text('Boulangerie du Coin'), findsWidgets);
+    });
+
+    testWidgets(
+        'W08-C3 scan after following → funnel sees the follow and a recorded '
+        'visit triggers the celebration (live passage path)', (t) async {
+      final scan = FakeScanVisit(
+          const ScanVisitVisitRecorded(ClientMerchantLoyaltyProgress.empty()));
+      final h = StoreProfileHarness(scan: scan);
+      await h.follow('m1');
+      await t.pumpWidget(h.app());
+      setScanIntent(t);
+      await frames(t, 20);
+      expect(scan.calls.single.isFollowing, isTrue);
+      expect(scan.calls.single.ready, isTrue);
+      expect(containerOf(t).read(pendingDirectVisitCelebrationProvider), 'm1');
+      expect(containerOf(t).read(pendingVitrineScanIntentProvider),
+          VitrineScanIntent.none,
+          reason: 'the one-shot intent is consumed');
     });
 
     testWidgets('W08-C2 follow → local follower count +1 before the server',

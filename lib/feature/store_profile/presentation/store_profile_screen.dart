@@ -18,9 +18,6 @@ import '../../promotions/domain/entities/promotion.dart';
 import '../../storefront/application/profile_view_providers.dart';
 import '../../storefront/domain/entities/business_hours.dart';
 import '../../storefront/application/widgets.dart';
-import '../../loyalty/application/client_loyalty_providers.dart'
-    show clientLoyaltyFeedProvider;
-import '../../loyalty/domain/loyalty_passage_program_policy.dart';
 import '../application/providers.dart';
 import '../application/store_safety_actions.dart';
 import 'widgets/store_profile_banner_section.dart';
