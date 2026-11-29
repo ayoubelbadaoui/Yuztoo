@@ -48,6 +48,8 @@ final forceUpdateConfigProvider =
 /// - Read failing after a confirmed config → that config still applies
 ///   ([ForceUpdateConfigBasis.lastConfirmed]): a confirmed block stays.
 /// - A fresh config, or an installed build at/above the floor, releases it.
+/// - A failed re-read of the installed build keeps the last successful one;
+///   with no successful read yet the gate fails open.
 final forceUpdateDecisionProvider = Provider<AsyncValue<ForceUpdateDecision>>(
   (ref) {
     final configAsync = ref.watch(forceUpdateConfigProvider);
@@ -65,15 +67,24 @@ final forceUpdateDecisionProvider = Provider<AsyncValue<ForceUpdateDecision>>(
           ForceUpdateConfigUnavailable() =>
             (ForceUpdateConfig.disabled, ForceUpdateConfigBasis.unavailable),
         };
-        return installedAsync.when(
-          loading: () => const AsyncValue.loading(),
-          error: (e, st) => AsyncValue.error(e, st),
-          data: (installed) => AsyncValue.data(
-            evaluateForceUpdate(
-              config: config,
-              installed: installed,
-              basis: basis,
-            ),
+        // A failed re-read of the installed build (resume refresh) keeps the
+        // last successful read: dropping it would turn a confirmed block into
+        // "no decision", which the gate renders as the app. With no read yet
+        // (first launch) a failure stays an error, so the gate fails open.
+        final installed = installedAsync.valueOrNull;
+        if (installed == null) {
+          return installedAsync.hasError
+              ? AsyncValue.error(
+                  installedAsync.error!,
+                  installedAsync.stackTrace ?? StackTrace.empty,
+                )
+              : const AsyncValue.loading();
+        }
+        return AsyncValue.data(
+          evaluateForceUpdate(
+            config: config,
+            installed: installed,
+            basis: basis,
           ),
         );
       },
