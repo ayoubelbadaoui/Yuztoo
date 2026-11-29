@@ -13,6 +13,9 @@ String promotionDeliveryMessage(PromotionDelivery delivery) {
       'Promotion en ligne — aucun abonné à notifier pour le moment.',
     PromotionDeliveryNoRecipients() =>
       'Promotion en ligne — aucun abonné ne correspond aux segments ciblés.',
+    PromotionDeliveryAudienceUnavailable(gap: PromotionAudienceGap.segments) =>
+      'Promotion en ligne, mais vos abonnés n\'ont pas été notifiés : '
+          'segments clients indisponibles. Réessayez dans un instant.',
     PromotionDeliveryAudienceUnavailable() =>
       'Promotion en ligne, mais vos abonnés n\'ont pas été notifiés : '
           'liste des abonnés indisponible.',

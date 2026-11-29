@@ -22,17 +22,14 @@ import '../promotion_delivery.dart';
 /// `'soutien'` is intentionally mapped to both `'vip'` and `'habitue'`
 /// (active regulars with ≥ 3 passages).
 ///
-/// Segment lookup mirrors [SendMerchantNotification]: followers without a
-/// loyalty row are treated as `'nouveau'`; an empty segment map does not
-/// widen the audience to all followers.
+/// Segment lookup mirrors [SendMerchantNotification]: after a successful
+/// read, followers without a loyalty row are treated as `'nouveau'`. A failed
+/// segment read stops delivery ([PromotionAudienceGap.segments]) — it is
+/// never taken as "no loyalty rows", which would widen the audience.
 ///
-/// Returns a [PromotionDelivery] that separates a failed follower lookup
+/// Returns a [PromotionDelivery] that separates a failed audience lookup
 /// (nothing written) from a genuinely empty audience, and a fully recorded
 /// fan-out from a partial one. Nothing is retried automatically.
-///
-/// Known limitation: [ClientLoyaltyRepository.getClientSegments] does not
-/// report failures, so a failed segment read looks like "no loyalty rows"
-/// (every follower treated as `'nouveau'`).
 class NotifyFollowersOfPromotion {
   const NotifyFollowersOfPromotion({
     required FollowedMerchantsRepository followedRepo,
@@ -102,12 +99,23 @@ class NotifyFollowersOfPromotion {
         promotion.targetSegments.isNotEmpty;
 
     if (mustFilter) {
+      final segmentsResult = await _loyaltyRepo.getClientSegments(merchantId);
+      if (segmentsResult.isLeft) {
+        final failure = segmentsResult.fold((f) => f, (_) => null)!;
+        LoggerService.logError(
+          'Segment lookup failed — targeted promotion notification not sent',
+          error: failure.message,
+          context: {'merchantId': merchantId, 'promotionId': promotion.id},
+        );
+        return PromotionDeliveryAudienceUnavailable(failure,
+            gap: PromotionAudienceGap.segments);
+      }
       final clientSegments =
-          await _loyaltyRepo.getClientSegments(merchantId);
+          segmentsResult.fold((_) => const <String, String>{}, (m) => m);
       final beforeCount = targetIds.length;
       final segDistribution = <String, int>{};
       targetIds = targetIds.where((id) {
-        // Same as Rappels manual sends: no loyalty doc → 'nouveau'.
+        // Read succeeded: no loyalty doc → 'nouveau' (never visited).
         final seg = clientSegments[id] ?? 'nouveau';
         segDistribution.update(seg, (v) => v + 1, ifAbsent: () => 1);
         return promotionSegmentMatchesTarget(seg, promotion.targetSegments);

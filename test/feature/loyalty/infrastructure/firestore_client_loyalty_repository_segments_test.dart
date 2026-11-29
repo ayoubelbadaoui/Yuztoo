@@ -69,7 +69,8 @@ void main() {
         validatedPassages: 3,
         lastPassageAt: DateTime.now(),
       );
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_habitue'], 'habitue',
           reason:
               'this is the exact case from the user report — a client who '
@@ -84,7 +85,8 @@ void main() {
         validatedPassages: 10,
         lastPassageAt: DateTime.now(),
       );
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_vip'], 'vip');
     });
 
@@ -94,7 +96,8 @@ void main() {
         validatedPassages: 2,
         lastPassageAt: DateTime.now(),
       );
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_new'], 'nouveau');
     });
 
@@ -111,7 +114,8 @@ void main() {
         // would have misclassified them as habitue.
         updatedAt: DateTime.now().subtract(const Duration(days: 1)),
       );
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_inactif'], 'inactif',
           reason:
               'merchant CRM activity must not artificially keep a client '
@@ -130,7 +134,8 @@ void main() {
         lastPassageAt: null,
         updatedAt: DateTime.now(),
       );
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_legacy'], 'habitue');
     });
 
@@ -141,7 +146,8 @@ void main() {
         lastPassageAt: null,
         updatedAt: DateTime.now().subtract(const Duration(days: 90)),
       );
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_legacy_old'], 'inactif');
     });
   });
@@ -156,7 +162,8 @@ void main() {
       // Merchant has manually tagged this client as VIP even though they
       // have 0 visits — a "long-time friend" override.
       await seedManualSegment('c_manual', 'vip');
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_manual'], 'vip');
     });
 
@@ -167,7 +174,8 @@ void main() {
         lastPassageAt: DateTime.now(),
       );
       await seedManualSegment('c_blank', '   ');
-      final out = await repo.getClientSegments(merchantId);
+      final out = (await repo.getClientSegments(merchantId))
+          .fold((f) => fail('read failed: ${f.message}'), (m) => m);
       expect(out['c_blank'], 'habitue',
           reason:
               'a blank manual_segment must not erase the auto computation');

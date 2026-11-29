@@ -73,8 +73,8 @@ class _FakeLoyaltyRepo implements ClientLoyaltyRepository {
       throw UnimplementedError();
 
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async =>
-      const {};
+  Future<Result<Map<String, String>>> getClientSegments(String merchantId) async =>
+      const Right({});
 }
 
 class _FakeNotificationRepo implements ClientNotificationRepository {

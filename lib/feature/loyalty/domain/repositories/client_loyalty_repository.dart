@@ -102,5 +102,8 @@ abstract class ClientLoyaltyRepository {
   ///
   /// When the merchant sets `merchants/{merchantId}/clients/{uid}.manual_segment`,
   /// that value overrides the passage-based segment for ciblage.
-  Future<Map<String, String>> getClientSegments(String merchantId);
+  ///
+  /// A failed read is a [Left], never an empty map: callers that target
+  /// segments must not guess who is eligible.
+  Future<Result<Map<String, String>>> getClientSegments(String merchantId);
 }

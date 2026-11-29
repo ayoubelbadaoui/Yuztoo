@@ -568,23 +568,21 @@ class FirestoreClientLoyaltyRepository implements ClientLoyaltyRepository {
   }
 
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async {
-    if (merchantId.isEmpty) return {};
+  Future<Result<Map<String, String>>> getClientSegments(
+      String merchantId) async {
+    if (merchantId.isEmpty) return const Right(<String, String>{});
+    // Every read below decides who is eligible. A failed read is reported,
+    // never replaced by a guess: an empty loyalty map would classify every
+    // follower as 'nouveau', missing manual labels or default thresholds
+    // would reclassify clients — each can widen a targeted audience.
     try {
+      final merchantSnap =
+          await _firestore.collection('merchants').doc(merchantId).get();
       var gratification = ClientGratificationConfig.defaults;
-      try {
-        final merchantSnap =
-            await _firestore.collection('merchants').doc(merchantId).get();
-        final raw = merchantSnap.data()?['gratification_config'];
-        if (raw is Map) {
-          gratification = ClientGratificationConfig.fromMap(
-            Map<String, dynamic>.from(raw),
-          );
-        }
-      } catch (e) {
-        LoggerService.logError(
-          'getClientSegments: gratification_config',
-          error: e,
+      final raw = merchantSnap.data()?['gratification_config'];
+      if (raw is Map) {
+        gratification = ClientGratificationConfig.fromMap(
+          Map<String, dynamic>.from(raw),
         );
       }
 
@@ -625,28 +623,31 @@ class FirestoreClientLoyaltyRepository implements ClientLoyaltyRepository {
 
       // Merchant manual labels (VIP, etc.) live on merchants/{id}/clients/{uid}
       // and must override auto segments for notification / promo ciblage.
-      try {
-        final overridesSnap = await _firestore
-            .collection('merchants')
-            .doc(merchantId)
-            .collection('clients')
-            .get();
-        for (final doc in overridesSnap.docs) {
-          final manual = (doc.data()['manual_segment'] as String?)?.trim();
-          if (manual != null && manual.isNotEmpty) {
-            result[doc.id] = manual;
-          }
+      final overridesSnap = await _firestore
+          .collection('merchants')
+          .doc(merchantId)
+          .collection('clients')
+          .get();
+      for (final doc in overridesSnap.docs) {
+        final manual = (doc.data()['manual_segment'] as String?)?.trim();
+        if (manual != null && manual.isNotEmpty) {
+          result[doc.id] = manual;
         }
-      } catch (e) {
-        LoggerService.logError(
-          'getClientSegments: fetch manual_segment overrides',
-          error: e,
-        );
       }
 
-      return result;
-    } catch (_) {
-      return {};
+      return Right(result);
+    } catch (e, st) {
+      LoggerService.logError(
+        'getClientSegments: CRM segments unavailable',
+        error: e,
+        stackTrace: st,
+        context: {'merchantId': merchantId},
+      );
+      return Left(UnexpectedFailure(
+        message: 'Segments clients indisponibles.',
+        cause: e,
+        stackTrace: st,
+      ));
     }
   }
 

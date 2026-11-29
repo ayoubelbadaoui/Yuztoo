@@ -80,7 +80,8 @@ class _RecordingRepo implements ClientLoyaltyRepository {
   }) async =>
       throw UnimplementedError();
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async => {};
+  Future<Result<Map<String, String>>> getClientSegments(String merchantId) async =>
+      const Right({});
 }
 
 Merchant _merchant({

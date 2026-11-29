@@ -133,8 +133,9 @@ class _FakeLoyaltyRepoForSend implements ClientLoyaltyRepository {
   Map<String, String> segmentMap;
 
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async =>
-      segmentMap;
+  Future<Result<Map<String, String>>> getClientSegments(
+          String merchantId) async =>
+      Right(segmentMap);
 
   @override
   Future<ClientMerchantLoyaltyProgress> readProgress(

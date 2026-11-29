@@ -122,8 +122,9 @@ class _Notifications implements ClientNotificationRepository {
 
 class _NoSegments implements ClientLoyaltyRepository {
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async =>
-      const {};
+  Future<Result<Map<String, String>>> getClientSegments(
+          String merchantId) async =>
+      const Right({});
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -172,7 +173,8 @@ class _Harness {
 
   Future<void> selectStore(String id) async {
     container.read(_selectedStore.notifier).state = id;
-    final selected = await container.read(currentMerchantForOwnerProvider.future);
+    final selected =
+        await container.read(currentMerchantForOwnerProvider.future);
     expect(selected?.id, id, reason: 'precondition: the selection switched');
   }
 
@@ -266,8 +268,7 @@ void main() {
       expect(h.followers.lookedUp, isEmpty);
     });
 
-    test('A cannot be read → not attempted (retryable), zero writes',
-        () async {
+    test('A cannot be read → not attempted (retryable), zero writes', () async {
       final h = _Harness();
       addTearDown(h.container.dispose);
       await h.selectStore(_storeB);
@@ -304,8 +305,10 @@ void main() {
       final r = await h.workflow(
           promotion: _promoOfA(), isOnline: true, callerUid: _owner);
 
-      expect(((r as PromotionPublished).delivery as PromotionDeliveryRecorded)
-          .recorded, 2);
+      expect(
+          ((r as PromotionPublished).delivery as PromotionDeliveryRecorded)
+              .recorded,
+          2);
       expect(h.notifications.created.map((n) => n.merchantName),
           everyElement(_nameA));
     });

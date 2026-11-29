@@ -76,7 +76,8 @@ class _Notif implements ClientNotificationRepository {
 
 class _Loyalty implements ClientLoyaltyRepository {
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async => {};
+  Future<Result<Map<String, String>>> getClientSegments(String merchantId) async =>
+      const Right({});
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

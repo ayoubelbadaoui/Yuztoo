@@ -26,11 +26,23 @@ final class PromotionDeliveryNotAttempted extends PromotionDelivery {
   bool get canRetrySafely => true;
 }
 
-/// The follower lookup failed. Nothing was written; the audience is unknown,
-/// which is different from an empty audience.
+/// Which part of the audience could not be read.
+enum PromotionAudienceGap {
+  /// The follower list.
+  followers,
+
+  /// The CRM segments a targeted promotion is filtered on.
+  segments,
+}
+
+/// The audience could not be read (follower list, or the CRM segments of a
+/// targeted promotion). Nothing was written; the audience is unknown, which
+/// is different from an empty audience.
 final class PromotionDeliveryAudienceUnavailable extends PromotionDelivery {
-  const PromotionDeliveryAudienceUnavailable(this.failure);
+  const PromotionDeliveryAudienceUnavailable(this.failure,
+      {this.gap = PromotionAudienceGap.followers});
   final AppFailure failure;
+  final PromotionAudienceGap gap;
 
   @override
   bool get canRetrySafely => true;

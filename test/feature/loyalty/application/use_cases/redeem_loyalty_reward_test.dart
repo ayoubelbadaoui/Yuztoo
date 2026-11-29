@@ -97,7 +97,8 @@ class _FakeRepo implements ClientLoyaltyRepository {
       const Right(ClientMerchantLoyaltyProgress.empty());
 
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async => {};
+  Future<Result<Map<String, String>>> getClientSegments(String merchantId) async =>
+      const Right({});
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

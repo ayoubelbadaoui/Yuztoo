@@ -113,8 +113,8 @@ class _FakeLoyalty implements ClientLoyaltyRepository {
   Map<String, String> segments;
 
   @override
-  Future<Map<String, String>> getClientSegments(String merchantId) async =>
-      segments;
+  Future<Result<Map<String, String>>> getClientSegments(String merchantId) async =>
+      Right(segments);
 
   @override
   Future<ClientMerchantLoyaltyProgress> readProgress(

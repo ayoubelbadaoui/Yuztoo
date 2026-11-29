@@ -66,12 +66,27 @@ class SendMerchantNotification {
 
     // Apply segment filter when audience is targeted and segments are specified.
     if (audience == 'Certains clients' && segments.isNotEmpty) {
-      final clientSegments = await _loyaltyRepo.getClientSegments(merchantId);
+      // A failed segment read must not be taken as "no loyalty rows": every
+      // follower would become 'nouveau' and the audience would widen.
+      final segmentsResult = await _loyaltyRepo.getClientSegments(merchantId);
+      if (segmentsResult.isLeft) {
+        final failure = segmentsResult.fold((f) => f, (_) => null)!;
+        LoggerService.logError(
+          'SendMerchantNotification: segment lookup failed — nothing sent',
+          error: failure.message,
+          context: {'merchantId': merchantId, 'targets': segments},
+        );
+        return const Left(UnexpectedFailure(
+            message: 'Segments clients indisponibles — notification non '
+                'envoyée. Réessayez dans un instant.'));
+      }
+      final clientSegments =
+          segmentsResult.fold((_) => const <String, String>{}, (m) => m);
       final beforeCount = targetIds.length;
       // Tally the segment distribution among current followers so a merchant
       // debugging "why didn't my Habitué notification reach client X" can see
-      // whether X was even computed as 'habitue'. Followers without a loyalty
-      // doc (have never visited) fall back to 'nouveau' — preserved behaviour.
+      // whether X was even computed as 'habitue'. After a successful read,
+      // followers without a loyalty doc (never visited) are 'nouveau'.
       final segDistribution = <String, int>{};
       targetIds = targetIds.where((id) {
         final seg = clientSegments[id] ?? 'nouveau';
