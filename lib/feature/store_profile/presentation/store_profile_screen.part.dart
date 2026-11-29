@@ -147,9 +147,8 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
         ref.watch(followedMerchantIdsForCurrentUserProvider);
     final heartLevelsAsync =
         ref.watch(followedMerchantHeartLevelsForCurrentUserProvider);
-    final followersCountAsync = ref.watch(
-      followersCountByMerchantIdsProvider(<String>[merchant.id]),
-    );
+    final followersCountAsync =
+        ref.watch(storeFollowersCountProvider(merchant.id));
     final viewedIdsAsync = ref.watch(viewedMerchantIdsForCurrentUserProvider);
 
     final isFollowListReady = followedIdsAsync.hasValue;
@@ -181,8 +180,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
         : baseHeartLevel;
 
     final fetchedFollowersCount =
-        followersCountAsync.valueOrNull?[merchant.id] ??
-            merchant.publicFollowersCount;
+        followersCountAsync.valueOrNull ?? merchant.publicFollowersCount;
     // Optimistic ±1 while CF / provider catch up after a local toggle.
     // Never invent a floor of 1 merely because the viewer follows — that
     // made multi-follower counters look stuck at "1 abonné".
@@ -223,8 +221,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
               ref.invalidate(storeProfilePageDataProvider);
               ref.invalidate(followedMerchantIdsForCurrentUserProvider);
               ref.invalidate(followedMerchantHeartLevelsForCurrentUserProvider);
-              ref.invalidate(
-                  followersCountByMerchantIdsProvider(<String>[merchant.id]));
+              ref.invalidate(storeFollowersCountProvider(merchant.id));
               ref.invalidate(viewedMerchantIdsForCurrentUserProvider);
               ref.invalidate(
                   clientLoyaltyProgressForMerchantProvider(merchant.id));
@@ -1247,14 +1244,14 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
                 width: double.infinity,
                 child: GestureDetector(
                   onTap: () async {
-                    final toggleFollow = ref.read(toggleMerchantFollowProvider);
-                    final result = await toggleFollow.call(
-                      userId: userId,
-                      merchantId: merchant.id,
-                      currentlyFollowing: false,
-                    );
+                    final result =
+                        await ref.read(storeProfileActionsProvider).follow(
+                              viewerId: userId,
+                              merchantId: merchant.id,
+                              currentlyFollowing: false,
+                            );
                     if (!ctx.mounted) return;
-                    if (result.isLeft) {
+                    if (result is FollowFailed) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
                         const SnackBar(
                           content: Text('Échec de la sauvegarde'),
@@ -1263,10 +1260,6 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
                       );
                       return;
                     }
-                    ref.invalidate(followedMerchantIdsForCurrentUserProvider);
-                    ref.invalidate(
-                        followedMerchantHeartLevelsForCurrentUserProvider);
-                    ref.invalidate(clientHomeFeedProvider);
                     Navigator.of(ctx).pop();
                     if (!context.mounted) return;
                     await _afterScanFollowSuccess(context, merchant, userId);
@@ -1556,13 +1549,11 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
   /// before we can open the detail sheet — otherwise the promo doesn't
   /// exist in memory yet. The handler is idempotent across rebuilds.
   ///
-  /// Edge cases handled:
-  ///   - The pending id targets a different merchant (race during fast
-  ///     re-tap) → leave the provider in place; the next navigation
-  ///     with the matching merchant will consume it.
-  ///   - The promotion was deleted between send and tap → silently
-  ///     clear the provider; the user is still on the storefront, no
-  ///     scary error dialog.
+  /// The pending id is consumed (cleared) on the first content build that
+  /// has promotions, whether or not it matches — a deleted promotion or one
+  /// of another merchant simply shows nothing. Opening another merchant
+  /// resets the one-shot ([_resetForMerchantChange]), so the shell setting
+  /// a new merchant + promotion id together always works.
   void _handlePromotionDeepLink({
     required BuildContext context,
     required String merchantId,

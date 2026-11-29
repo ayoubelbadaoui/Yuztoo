@@ -88,6 +88,27 @@ typedef StoreProfilePageData = ({
   List<Promotion> promotions
 });
 
+/// Public follower count of one merchant for the storefront pill.
+///
+/// Keyed by the merchant id (W08). The storefront used to watch the shared
+/// `followersCountByMerchantIdsProvider(<String>[id])`: a new List key on
+/// every build never equals the previous one, so each rebuild created a new
+/// provider, re-read Firestore and rebuilt again — a read loop while the page
+/// was open — and invalidating it refreshed nothing. Null when unknown
+/// (the page then falls back to the merchant document's own count).
+final storeFollowersCountProvider =
+    FutureProvider.family<int?, String>((ref, merchantId) async {
+  if (merchantId.isEmpty) return null;
+  final result = await ref
+      .watch(merchantRepositoryProvider)
+      .getMerchantsByIds([merchantId]);
+  return result.fold(
+    (_) => null,
+    (merchants) =>
+        merchants.isEmpty ? null : merchants.first.publicFollowersCount,
+  );
+});
+
 final storeProfilePageDataProvider =
     FutureProvider<StoreProfilePageData>((ref) async {
   final merchantId = ref.watch(selectedStoreMerchantIdProvider);

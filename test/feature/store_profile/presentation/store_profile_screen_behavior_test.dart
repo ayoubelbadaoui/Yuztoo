@@ -14,7 +14,14 @@ import 'package:flutter_yuztoo/feature/loyalty/application/client_loyalty_provid
     show pendingDirectVisitCelebrationProvider;
 import 'package:flutter_yuztoo/feature/loyalty/application/use_cases/process_vitrine_scan_visit.dart';
 import 'package:flutter_yuztoo/feature/loyalty/domain/entities/client_merchant_loyalty_progress.dart';
+import 'package:flutter_yuztoo/core/domain/core/either.dart';
+import 'package:flutter_yuztoo/core/domain/core/result.dart';
+import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant.dart';
+import 'package:flutter_yuztoo/feature/merchant/domain/repositories/merchant_repository.dart';
+import 'package:flutter_yuztoo/feature/merchant/infrastructure/merchant_repository_provider.dart';
 import 'package:flutter_yuztoo/feature/store_profile/application/providers.dart';
+import 'package:flutter_yuztoo/feature/storefront/application/profile_view_providers.dart'
+    show recordProfileViewProvider;
 import 'package:flutter_yuztoo/feature/storefront/presentation/widgets/storefront_colors.dart';
 
 import 'store_profile_harness.dart';
@@ -32,6 +39,25 @@ void openMerchant(WidgetTester t, String id, {String? promotionId}) {
   final c = containerOf(t);
   c.read(selectedStoreMerchantIdProvider.notifier).state = id;
   c.read(pendingStorePromotionIdProvider.notifier).state = promotionId;
+}
+
+/// Counts merchant reads made while the storefront is open.
+class _CountingMerchantRepo implements MerchantRepository {
+  int reads = 0;
+  @override
+  Future<Result<List<Merchant>>> getMerchantsByIds(List<String> ids) async {
+    reads++;
+    return const Right(<Merchant>[]);
+  }
+
+  @override
+  Future<Result<Merchant?>> getMerchantById(String merchantId) async {
+    reads++;
+    return const Right(null);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 void main() {
@@ -166,6 +192,22 @@ void main() {
           reason: 'the one-shot intent is consumed');
     });
 
+    testWidgets(
+        'W08-C4 viewer switched while the page loads → the view is recorded '
+        'for the current viewer only', (t) async {
+      final views = <String>[];
+      final h = StoreProfileHarness(extraOverrides: [
+        recordProfileViewProvider.overrideWithValue(
+            ({required String merchantId, required String viewerId}) async =>
+                views.add('$viewerId::$merchantId')),
+      ]);
+      await t.pumpWidget(h.app());
+      containerOf(t).read(h.testAuthProvider.notifier).state =
+          signedIn('client-2'); // before the page data resolves
+      await frames(t);
+      expect(views, ['client-2::m1']);
+    });
+
     testWidgets('W08-C2 follow → local follower count +1 before the server',
         (t) async {
       final h = StoreProfileHarness();
@@ -175,6 +217,21 @@ void main() {
       await t.tap(find.text('Suivre ce commerce').first);
       await frames(t, 20);
       expect(find.text('1 abonné'), findsOneWidget);
+    });
+  });
+
+  group('W08 follower count read', () {
+    testWidgets(
+        'W08-D4 an idle storefront reads the follower count once, not on '
+        'every rebuild', (t) async {
+      final repo = _CountingMerchantRepo();
+      final h = StoreProfileHarness(extraOverrides: [
+        merchantRepositoryProvider.overrideWithValue(repo),
+      ]);
+      await t.pumpWidget(h.app());
+      await frames(t, 60); // 3 s of an idle, open storefront
+      expect(repo.reads, lessThanOrEqualTo(2),
+          reason: 'each rebuild must not create a new count provider + read');
     });
   });
 

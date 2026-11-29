@@ -15,10 +15,10 @@ import '../../merchant/application/providers.dart' as merchant_providers;
 import '../../promotions/application/providers.dart'
     show recordPromoViewsProvider;
 import '../../promotions/domain/entities/promotion.dart';
-import '../../storefront/application/profile_view_providers.dart';
 import '../../storefront/domain/entities/business_hours.dart';
 import '../../storefront/application/widgets.dart';
 import '../application/providers.dart';
+import '../application/store_profile_actions.dart';
 import '../application/store_safety_actions.dart';
 import 'widgets/store_profile_banner_section.dart';
 
@@ -231,6 +231,24 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
 
   final ScrollController _scrollController = ScrollController();
 
+  /// The shell keys this screen by ScreenId, so one State is reused when a
+  /// notification / scan / link opens another merchant. Everything tied to
+  /// the previous merchant visit is reset here (W08: deep links and scans for
+  /// the next merchant were ignored, and its local follower ±1 leaked).
+  void _resetForMerchantChange() {
+    _removeFollowCoachmark();
+    setState(() {
+      _activeTab = 'accueil';
+      _scanArrivalHandled = false;
+      _promotionDeepLinkHandled = false;
+      _followersCountDelta = 0;
+      _optimisticHeartMerchantId = null;
+      _optimisticHeartLevel = null;
+      _heartSaveToken++; // in-flight heart saves now belong to another visit
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
   @override
   void dispose() {
     _removeFollowCoachmark();
@@ -240,6 +258,9 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(selectedStoreMerchantIdProvider, (prev, next) {
+      if (prev != next) _resetForMerchantChange();
+    });
     final pageAsync = ref.watch(storeProfilePageDataProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -345,8 +366,9 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
     final key = '$viewerId::$merchantId';
     if (_profileViewRecordedFor == key) return;
     _profileViewRecordedFor = key;
-    final record = ref.read(recordProfileViewProvider);
-    unawaited(record(merchantId: merchantId, viewerId: viewerId));
+    unawaited(ref
+        .read(storeProfileActionsProvider)
+        .recordView(viewerId: viewerId, merchantId: merchantId));
   }
 
   /// Single source of truth for the follow / unfollow toggle. Used by both
@@ -373,15 +395,15 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
       return;
     }
     _setFollowToggling(true);
-    final toggleFollow = ref.read(toggleMerchantFollowProvider);
-    final result = await toggleFollow.call(
-      userId: userId,
+    final actions = ref.read(storeProfileActionsProvider);
+    final result = await actions.follow(
+      viewerId: userId,
       merchantId: merchantId,
       currentlyFollowing: currentlyFollowing,
     );
     if (!context.mounted) return;
     _setFollowToggling(false);
-    if (result.isLeft) {
+    if (result is FollowFailed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Échec de la sauvegarde'),
@@ -393,15 +415,6 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
     setState(() {
       _followersCountDelta += currentlyFollowing ? -1 : 1;
     });
-    ref.invalidate(followedMerchantIdsForCurrentUserProvider);
-    ref.invalidate(followedMerchantHeartLevelsForCurrentUserProvider);
-    ref.invalidate(clientHomeFeedProvider);
-    ref.invalidate(discoveryMerchantsProvider);
-    ref.invalidate(discoveryRecommendedMerchantsProvider);
-    ref.invalidate(discoveryFollowedMerchantsProvider);
-    // Refresh the "X abonnés" pill on this vitrine so the count reflects
-    // the new follow/unfollow immediately.
-    ref.invalidate(followersCountByMerchantIdsProvider(<String>[merchantId]));
     if (!context.mounted) return;
 
     // Fresh follow → welcome gift only. Following must NEVER validate a
@@ -437,22 +450,16 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
                 onPressed: () async {
                   if (!context.mounted) return;
                   _setFollowToggling(true);
-                  final undo = await toggleFollow.call(
-                    userId: userId,
+                  final undo = await actions.follow(
+                    viewerId: userId,
                     merchantId: merchantId,
                     // Currently NOT following (we just unfollowed), so re-follow.
                     currentlyFollowing: false,
                   );
                   if (!context.mounted) return;
                   _setFollowToggling(false);
-                  if (undo.isRight) {
+                  if (undo is FollowChanged) {
                     setState(() => _followersCountDelta += 1);
-                    ref.invalidate(followedMerchantIdsForCurrentUserProvider);
-                    ref.invalidate(
-                        followedMerchantHeartLevelsForCurrentUserProvider);
-                    ref.invalidate(clientHomeFeedProvider);
-                    ref.invalidate(followersCountByMerchantIdsProvider(
-                        <String>[merchantId]));
                   }
                 },
               )
@@ -487,15 +494,16 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
       _optimisticHeartMerchantId = merchantId;
       _optimisticHeartLevel = level.clamp(0, 3);
     });
-    final ensureHeart = ref.read(ensureFollowedAndSetHeartLevelProvider);
-    final heartResult = await ensureHeart.call(
-      userId: userId,
+    final actions = ref.read(storeProfileActionsProvider);
+    final heartResult = await actions.setHeart(
+      viewerId: userId,
       merchantId: merchantId,
-      heartLevel: level,
+      level: level,
     );
+    // Latest heart save wins: an older completion never touches the UI.
     if (token != _heartSaveToken) return;
     if (!context.mounted) return;
-    if (heartResult.isLeft) {
+    if (heartResult is HeartFailed) {
       setState(() {
         _optimisticHeartMerchantId = null;
         _optimisticHeartLevel = null;
@@ -508,13 +516,8 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
       );
       return;
     }
-    ref.invalidate(followedMerchantIdsForCurrentUserProvider);
-    ref.invalidate(followedMerchantHeartLevelsForCurrentUserProvider);
-    ref.invalidate(clientHomeFeedProvider);
-    // ensureFollowedAndSetHeartLevel also creates a follow when the user
-    // hadn't followed yet — refresh the storefront's "X abonnés" pill so
-    // the count reflects the new follower immediately.
-    ref.invalidate(followersCountByMerchantIdsProvider(<String>[merchantId]));
-    // Keep UI instant and quiet; no success snackbar on every tap.
+    // A heart save may also create the follow: refresh lists and the
+    // "X abonnés" pill. Keep UI instant and quiet (no success snackbar).
+    actions.refreshAfterHeartSave(merchantId);
   }
 }
