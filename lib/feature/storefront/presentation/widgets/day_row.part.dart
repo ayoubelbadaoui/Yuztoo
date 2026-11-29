@@ -166,7 +166,7 @@ extension _DayRowStateUi on _DayRowState {
               const SizedBox(width: 12),
               _ApplyQuickLink(
                 label: 'Aucun',
-                onTap: () => setState(_applyToOtherDays.clear),
+                onTap: _clearOtherDays,
               ),
             ],
           ],

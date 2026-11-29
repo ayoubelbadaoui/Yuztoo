@@ -70,4 +70,106 @@ class _YuztooContactEditScreenState
 
   @override
   Widget build(BuildContext context) => _buildEditUi(context);
+
+  // State changes stay in the State class: setState is protected, so the UI
+  // extension in the part file only reads state and calls these methods.
+
+  Future<void> _pickAndUploadPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: MerchantColors.navyCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined,
+                  color: MerchantColors.gold),
+              title: Text('Galerie',
+                  style: GoogleFonts.outfit(color: MerchantColors.textWhite)),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading:
+                  const Icon(Icons.photo_camera_outlined, color: MerchantColors.gold),
+              title: Text('Appareil photo',
+                  style: GoogleFonts.outfit(color: MerchantColors.textWhite)),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final picked = await _picker.pickImage(
+      source: source,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() => _uploadingPhoto = true);
+    final result = await ref.read(uploadLogoProvider).call(
+          filePath: picked.path,
+          merchantId: widget.initial.merchantId,
+        );
+    if (!mounted) return;
+    setState(() => _uploadingPhoto = false);
+
+    result.fold(
+      (f) => _showError(f.message),
+      (url) => setState(() => _photoUrl = url),
+    );
+  }
+
+  Future<void> _save(BuildContext context) async {
+    final email = _emailCtrl.text.trim();
+    if (_nameCtrl.text.trim().isEmpty) {
+      _showError('Le nom est requis.');
+      return;
+    }
+    if (email.isEmpty || !EmailValidator.isValid(email)) {
+      _showError('Adresse e-mail invalide.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    final profile = widget.initial.copyWith(
+      personName: _nameCtrl.text,
+      roleTitle: _titleCtrl.text,
+      bio: _bioCtrl.text,
+      phone: _phoneCtrl.text,
+      email: email,
+      address: _addressCtrl.text,
+      website: _websiteCtrl.text,
+      photoUrl: _photoUrl,
+    );
+    final result =
+        await ref.read(restonsProchesRepositoryProvider).saveProfile(profile);
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    result.fold(
+      (f) => _showError(f.message),
+      (_) {
+        ref.invalidate(yuztooContactProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Profil mis à jour',
+              style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: MerchantColors.gold,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        Navigator.of(context).maybePop();
+      },
+    );
+  }
 }

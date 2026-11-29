@@ -5,7 +5,6 @@ import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant.dart';
 Merchant _m({
   required String id,
   String name = 'Shop',
-  String? displayName,
   String? categoryId,
   String? subcategoryTitle,
   List<String>? categories,

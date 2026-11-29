@@ -106,5 +106,44 @@ void main() {
       expect(find.text('Fermé'), findsOneWidget);
       expect(find.byType(TimeSlotPicker), findsNothing);
     });
+
+    testWidgets('« Aucun » clears the other days chosen with « Tous »',
+        (tester) async {
+      Set<String>? also;
+      const day = DayHours(
+        dayName: 'Lundi',
+        isEnabled: true,
+        timeSlots: [TimeSlot(start: '9h', end: '12h')],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DayRow(
+                dayHours: day,
+                isDisabled: false,
+                otherDayNames: const ['Mardi', 'Mercredi'],
+                onToggle: (_) {},
+                onSave: (_, others) => also = others,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.textContaining('Voir'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aucun'), findsNothing);
+      await tester.tap(find.text('Tous'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aucun'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aucun'), findsNothing, reason: 'nothing left selected');
+
+      await tester.ensureVisible(find.text('Enregistrer'));
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(also, isEmpty);
+    });
   });
 }

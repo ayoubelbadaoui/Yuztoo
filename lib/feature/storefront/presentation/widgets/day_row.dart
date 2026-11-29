@@ -107,6 +107,8 @@ class _DayRowState extends State<DayRow> {
     });
   }
 
+  void _clearOtherDays() => setState(_applyToOtherDays.clear);
+
   void _saveChanges() {
     final slots = _editableSlots
         .where((s) => s.start.isNotEmpty && s.end.isNotEmpty)

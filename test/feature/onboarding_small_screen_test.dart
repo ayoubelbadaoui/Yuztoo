@@ -23,15 +23,6 @@ const _devices = <(String, Size, double)>[
   ('petit Samsung 360x640, texte x1.5', Size(360, 640), 1.5),
 ];
 
-Widget _scaled(Widget child, double scale) => MediaQuery(
-      data: MediaQueryData(
-        size: const Size(375, 667),
-        textScaler: TextScaler.linear(scale),
-        padding: const EdgeInsets.only(top: 20, bottom: 0),
-      ),
-      child: child,
-    );
-
 Future<void> _setDevice(WidgetTester tester, Size size) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = size * 2;
