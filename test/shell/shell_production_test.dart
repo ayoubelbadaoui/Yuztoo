@@ -7,7 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/providers.dart';
+import 'package:flutter_yuztoo/feature/auth/core/domain/entities/auth_user.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/application/oauth_signup_outcome.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/application/providers.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/application/start_oauth_signup.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/application/state/oauth_signup_state.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/presentation/oauth_completion_screen.dart';
 import 'package:flutter_yuztoo/feature/auth/signup/presentation/otp_screen.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/presentation/widgets/signup_ui_widgets.dart';
 import 'package:flutter_yuztoo/types.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,6 +54,26 @@ Future<ByteData?> _nativeNfcTap(WidgetTester t) {
     reply.complete,
   );
   return reply.future;
+}
+
+/// Google sign-in that returns a brand-new account (profile to complete).
+class _NewGoogleAccount implements StartOAuthSignup {
+  @override
+  Future<OAuthSignupOutcome> google() async =>
+      const OAuthSignupOutcomeNeedsCompletion(
+        authUser: AuthUser(id: 'g1', email: 'g1@gmail.com'),
+        needsName: false,
+        provider: OAuthSignupProvider.google,
+      );
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+Future<void> _openSignup(WidgetTester t, ShellHarness h) async {
+  h.auth.emitSignedOut();
+  await settle(t);
+  await t.tap(find.text('Créer un compte').first);
+  await settle(t);
 }
 
 void main() {
@@ -234,4 +261,87 @@ void main() {
       expect(find.text(_roleSelection), findsNothing);
     });
   });
+
+  group('W09 system back (Android back button through the shell)', () {
+    testWidgets(
+        'W09-B1 back on Google profile completion stays in the completion '
+        'flow (never the client home without a profile)', (t) async {
+      final h = ShellHarness(extraOverrides: [
+        startOAuthSignupProvider.overrideWithValue(_NewGoogleAccount()),
+      ]);
+      await h.boot(t);
+      await _openSignup(t, h);
+      await t.ensureVisible(find.byType(GoogleIcon));
+      await t.tap(find.byType(GoogleIcon));
+      h.auth.emitUser('g1'); // Firebase signs the Google user in
+      await settle(t);
+      expect(find.byType(OAuthCompletionScreen), findsOneWidget);
+      expect(_container(t).read(oauthSignupControllerProvider),
+          isA<OAuthSignupNeedsCompletion>());
+
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.byType(OAuthCompletionScreen), findsOneWidget);
+      expect(find.text(_clientOnboardingStart), findsNothing);
+    });
+
+    testWidgets('W09-B2 back on signup returns to where it was opened from',
+        (t) async {
+      final h = ShellHarness();
+      await h.boot(t);
+      await _openSignup(t, h);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.text(_roleSelection), findsOneWidget);
+    });
+
+    testWidgets('W09-B3 back on role selection stays (never exits the app)',
+        (t) async {
+      final h = ShellHarness();
+      await h.boot(t);
+      h.auth.emitSignedOut();
+      await settle(t);
+      final exits = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        exits.add(call.method);
+        return null;
+      });
+      addTearDown(() => t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await t.binding.handlePopRoute();
+      await settle(t, 3);
+      expect(find.text(_roleSelection), findsOneWidget);
+      expect(exits, isNot(contains('SystemNavigator.pop')));
+    });
+
+    testWidgets('W09-B4 back on the OTP code screen goes to login (current '
+        'behaviour, pinned)', (t) async {
+      final h = ShellHarness();
+      await h.boot(t);
+      await _walkToOtp(t, h);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.byType(OTPScreen), findsNothing);
+      expect(find.text('Connexion'), findsWidgets);
+    });
+
+    testWidgets(
+        'W09-B5 back while the new account is still being routed (splash) '
+        'stays on splash, then lands on onboarding', (t) async {
+      final h = ShellHarness();
+      await h.boot(t);
+      await _openSignup(t, h); // role chosen: client
+      h.auth.emitUser('u1'); // signed in; role lookup still running
+      await settle(t, 3);
+      await t.binding.handlePopRoute();
+      await settle(t, 3);
+      expect(find.text('Mon carnet'), findsNothing,
+          reason: 'no client home before routing decided');
+      h.users.releaseRole('u1', UserRole.client);
+      await settle(t, 20);
+      expect(find.text(_clientOnboardingStart), findsOneWidget);
+    });
+  });
 }
+

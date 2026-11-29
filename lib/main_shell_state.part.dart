@@ -1,7 +1,8 @@
 part of 'main.dart';
 
 class _RootShellState extends ConsumerState<_RootShell>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver
+    implements ShellScreenHost {
   ProviderSubscription<AuthState>? _authStateSub;
   ProviderSubscription<OAuthSignupState>? _oauthSignupSub;
   // The client-only LoyaltyCelebrationOverlay wraps the shell body as soon as
@@ -1969,40 +1970,11 @@ class _RootShellState extends ConsumerState<_RootShell>
 
   void _handleNavigate(String screen) {
     // Within-app navigation (manual state for nested screens)
-    final map = <String, ScreenId>{
-      'discovery': ScreenId.discovery,
-      'qr-scanner': ScreenId.qrScanner,
-      'loyalty': ScreenId.loyalty,
-      'store-profile': ScreenId.storeProfile,
-      'notifications': ScreenId.notifications,
-      'messages': _role == UserRole.client
-          ? ScreenId.messages
-          : ScreenId.merchantMessages,
-      'profile': _role == UserRole.client
-          ? ScreenId.clientProfile
-          : ScreenId.merchantProfile,
-      'clients': ScreenId.merchantClients,
-      'promotions': ScreenId.merchantPromotions,
-      'qr-code': ScreenId.merchantQr,
-      'stats': ScreenId.merchantStats,
-      'reservations': ScreenId.clientHome,
-      'settings': ScreenId.merchantProfile,
-      'notifications-auto': ScreenId.merchantNotificationsAuto,
-      'e-fidelite': ScreenId.merchantEFidelite,
-      'account-preferences': ScreenId.merchantAccountPreferences,
-      'security': ScreenId.merchantSecurity,
-      'data-privacy': ScreenId.merchantDataPrivacy,
-      'pro-profile': ScreenId.merchantProfileSummary,
-      'merchant-identity-edit': ScreenId.merchantIdentityEdit,
-      'partners': ScreenId.merchantPartners,
-      'notifications-hub': ScreenId.merchantNotificationsHub,
-      'scheduled-notifications': ScreenId.merchantScheduledNotifications,
-      'gratification-config': ScreenId.merchantGratificationConfig,
-      'storefront-links': ScreenId.merchantStorefrontLinks,
-      if (kMultiStoreEnabled) 'stores': ScreenId.merchantStores,
-    };
-
-    final target = map[screen];
+    final target = ShellNavigationPolicy.screenForCommand(
+      screen,
+      role: _role,
+      multiStoreEnabled: kMultiStoreEnabled,
+    );
     if (target != null) {
       setState(() {
         if (_role == UserRole.client && target == ScreenId.notifications) {
@@ -2104,58 +2076,20 @@ class _RootShellState extends ConsumerState<_RootShell>
   }
 
   void _handleTabChange(String tab) {
-    if (_role == null) return;
+    final role = _role;
+    if (role == null) return;
 
     // Always refetch vitrine when merchant opens the storefront tab (Riverpod +
     // Firestore cache can otherwise show an outdated snapshot).
-    if (_role == UserRole.merchant && tab == 'storefront') {
+    if (role == UserRole.merchant && tab == 'storefront') {
       ref.invalidate(storefront_providers.storefrontProvider);
     }
 
+    // Every tab is a base screen: set it and clear the nested stack.
     setState(() {
       _activeTab = tab;
-      // For merchants, if storefront tab is selected, ensure we're on storefront screen
-      if (_role == UserRole.merchant && tab == 'storefront') {
-        _authScreen = ScreenId.merchantStorefront;
-        _nestedStack.clear();
-
-        return;
-      }
-      if (_role == UserRole.client) {
-        final map = <String, ScreenId>{
-          'home': ScreenId.clientHome,
-          'discovery': ScreenId.discovery,
-          'notifications': ScreenId.notifications,
-          'loyalty': ScreenId.loyalty,
-          'profile': ScreenId.clientProfile,
-        };
-        final target = map[tab] ?? ScreenId.clientHome;
-        // All client tabs are top-level: set auth screen and clear nested
-        _authScreen = target;
-        _nestedStack.clear();
-      } else {
-        final map = <String, ScreenId>{
-          'communaute': ScreenId.merchantClients,
-          'rappels': ScreenId.merchantRappels,
-          'storefront': ScreenId.merchantStorefront,
-          'promotions': ScreenId.merchantPromotions,
-          'profile': ScreenId.merchantProfile,
-        };
-        final target = map[tab] ?? ScreenId.merchantStorefront;
-        if (target == ScreenId.merchantClients ||
-            target == ScreenId.merchantNotificationsHub ||
-            target == ScreenId.merchantRappels ||
-            target == ScreenId.merchantPromotions ||
-            target == ScreenId.merchantProfile ||
-            target == ScreenId.merchantStorefront) {
-          _authScreen = target;
-          _nestedStack.clear();
-        } else {
-          _nestedStack
-            ..clear()
-            ..add(target);
-        }
-      }
+      _authScreen = ShellNavigationPolicy.tabTarget(role, tab);
+      _nestedStack.clear();
     });
   }
 
@@ -2239,166 +2173,45 @@ class _RootShellState extends ConsumerState<_RootShell>
     }
   }
 
-  /// Whether left-edge swipe-back should be active for the current shell screen.
-  /// Mirrors cases where [_handleSystemBack] actually navigates.
-  bool get _canEdgeSwipeBack {
-    if (_nestedScreen != null) return true;
-    final screen = _authScreen;
-    if (screen == null) return false;
-    switch (screen) {
-      case ScreenId.login:
-      case ScreenId.signup:
-      case ScreenId.otp:
-      case ScreenId.merchantOnboarding:
-      case ScreenId.merchantSubcategorySelection:
-      case ScreenId.merchantBenefits:
-      case ScreenId.guestShell:
-      case ScreenId.qrScanner:
-        return true;
-      case ScreenId.splash:
-      case ScreenId.roleSelection:
-      case ScreenId.clientOnboarding:
-      case ScreenId.merchantProfileForm:
-      case ScreenId.clientHome:
-      case ScreenId.merchantStorefront:
-      case ScreenId.oauthCompletion:
-        // Onboarding wizards own their own step-back + edge swipe.
-        return false;
-      default:
-        // Non-root tab screens: system back jumps to home / storefront.
-        return true;
-    }
-  }
+  ShellNavState get _navState => ShellNavState(
+        authScreen: _authScreen,
+        nestedStack: _nestedStack,
+        role: _role,
+        isAuthenticated: ref.read(authControllerProvider) is Authenticated,
+      );
+
+  /// Whether left-edge swipe-back is active for the current shell screen.
+  bool get _canEdgeSwipeBack =>
+      ShellNavigationPolicy.canEdgeSwipeBack(_navState);
+
+  bool get _showBottomNav => ShellNavigationPolicy.showBottomNav(_navState);
 
   /// Handles the Android system back button and the iOS swipe-back gesture.
   /// NEVER exits the app – always navigates backwards or stays put.
   void _handleSystemBack(bool didPop) {
     if (didPop) return; // Already handled by a nested Navigator
-
-    final currentScreen = _nestedScreen ?? _authScreen;
-
-    // 1) On a nested sub-screen: pop ONE level so the user returns to the
-    //    specific page that opened it (the previous sub-page, or the base tab
-    //    once the stack empties) — never a forced jump to the root.
-    if (_nestedScreen != null) {
-      _handleBackFromNested();
-      return;
-    }
-
-    // 2) Auth flow – go back through the auth screens.
-    if (currentScreen == ScreenId.login) {
-      setState(() => _authScreen = ScreenId.roleSelection);
-      return;
-    }
-    if (currentScreen == ScreenId.signup) {
-      _backFromSignup();
-      return;
-    }
-    if (currentScreen == ScreenId.otp) {
-      setState(() => _authScreen = ScreenId.login);
-      return;
-    }
-    if (currentScreen == ScreenId.merchantOnboarding) {
-      // Reset role on back so the unauthenticated user cannot accidentally reach
-      // authenticated screens via the generic merchant-back-to-storefront handler.
-      setState(() {
-        _authScreen = ScreenId.roleSelection;
-        _role = null;
-      });
-      return;
-    }
-    if (currentScreen == ScreenId.merchantSubcategorySelection) {
-      setState(() => _authScreen = ScreenId.merchantOnboarding);
-      return;
-    }
-    if (currentScreen == ScreenId.merchantBenefits) {
-      _backFromMerchantBenefits();
-      return;
-    }
-    if (currentScreen == ScreenId.merchantProfileForm) {
-      // Handled by MerchantOnboardingFlowScreen's own PopScope / edge swipe.
-      return;
-    }
-    if (currentScreen == ScreenId.clientOnboarding) {
-      // Handled by ClientOnboardingScreen's own PopScope / edge swipe.
-      return;
-    }
-    // Role selection is the unauthenticated entry point – never go further back.
-    if (currentScreen == ScreenId.roleSelection) return;
-
-    if (currentScreen == ScreenId.guestShell) {
-      setState(() {
-        _authScreen = ScreenId.roleSelection;
-        _nestedStack.clear();
-        _role = null;
-      });
-      return;
-    }
-
-    // Guest / unauthenticated QR scanner was opened from role selection.
-    if (currentScreen == ScreenId.qrScanner) {
-      final isAuthenticated = ref.read(authControllerProvider) is Authenticated;
-      if (!isAuthenticated) {
+    switch (ShellNavigationPolicy.systemBack(_navState)) {
+      case PopNestedScreen():
+        _handleBackFromNested();
+      case BackFromSignup():
+        _backFromSignup();
+      case BackFromMerchantBenefits():
+        _backFromMerchantBenefits();
+      case GoToScreen(
+          :final screen,
+          :final clearNested,
+          :final resetRole,
+          :final activeTab
+        ):
         setState(() {
-          _authScreen = ScreenId.roleSelection;
-          _nestedStack.clear();
-          _role = null;
+          _authScreen = screen;
+          if (clearNested) _nestedStack.clear();
+          if (resetRole) _role = null;
+          if (activeTab != null) _activeTab = activeTab;
         });
-        return;
-      }
+      case StayOnScreen():
+        break;
     }
-
-    // 3) Merchant tab screens – go back to vitrine root unless already there.
-    // Guard: only authenticated merchants may reach the storefront this way.
-    final isAuthenticated = ref.read(authControllerProvider) is Authenticated;
-    if (isAuthenticated &&
-        _role == UserRole.merchant &&
-        currentScreen != ScreenId.merchantStorefront) {
-      setState(() {
-        _authScreen = ScreenId.merchantStorefront;
-        _nestedStack.clear();
-        _activeTab = 'storefront';
-      });
-      return;
-    }
-
-    // 4) Client tab screens – go back to home unless already there.
-    if (isAuthenticated &&
-        _role == UserRole.client &&
-        currentScreen != ScreenId.clientHome) {
-      setState(() {
-        _authScreen = ScreenId.clientHome;
-        _nestedStack.clear();
-        _activeTab = 'home';
-      });
-      return;
-    }
-
-    // 5) Already on root home / role selection – do nothing. Never exit the app.
-  }
-
-  bool get _showBottomNav {
-    final allowed = <ScreenId>{
-      ScreenId.clientHome,
-      ScreenId.discovery,
-      ScreenId.notifications,
-      ScreenId.loyalty,
-      ScreenId.clientProfile,
-      ScreenId.merchantClients,
-      ScreenId.merchantStorefront,
-      ScreenId.merchantRappels,
-      ScreenId.merchantPromotions,
-      ScreenId.merchantMessages,
-      ScreenId.merchantProfile,
-    };
-    final currentScreen = _nestedScreen ?? _authScreen;
-    if (_role == null || currentScreen == null) return false;
-    if (!allowed.contains(currentScreen)) return false;
-    // Merchant browsing discovery grid (guest): no bottom nav — not a merchant tab.
-    if (_role == UserRole.merchant && currentScreen == ScreenId.discovery) {
-      return false;
-    }
-    return true;
   }
 
   @override
@@ -2437,7 +2250,21 @@ class _RootShellState extends ConsumerState<_RootShell>
       },
       child: KeyedSubtree(
         key: ValueKey<ScreenId>(currentScreen),
-        child: _buildScreen(),
+        child: buildShellScreen(
+          context,
+          screen: currentScreen,
+          host: this,
+          role: _role,
+          isDualProfile: _isDualProfile,
+          otp: ShellOtpArgs(
+            userId: _signupUserId,
+            phone: _phoneNumber,
+            verificationId: _verificationId,
+            email: _signupEmail,
+            password: _signupPassword,
+            unavailableMessage: _otpUnavailableMessage,
+          ),
+        ),
       ),
     );
 
@@ -2476,566 +2303,317 @@ class _RootShellState extends ConsumerState<_RootShell>
     );
   }
 
-  Widget _buildScreen() {
-    // Nested wins, then auth route. Null [_authScreen] = auth loading surface
-    // (same fallback as [build] — must stay splash, not role selection).
-    final currentScreen = _nestedScreen ?? _authScreen ?? ScreenId.splash;
+  // ── ShellScreenHost: operations the screens trigger ─────────────────────
 
-    switch (currentScreen) {
-      case ScreenId.splash:
-        // Splash is a pure loading surface; routing is driven by AuthState.
-        return const SplashScreen();
-      case ScreenId.roleSelection:
-        return RoleSelectionScreen(
-          onSelectRole: _handleRoleSelect,
-          initialRole: _role,
-          onRoleChanged: (UserRole role) {
-            // Update role without navigating (just preserve selection)
-            setState(() => _role = role);
-            ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
-          },
-          onLogin: (UserRole role) {
-            // Navigate directly to login screen (for "Se connecter" button)
-            setState(() {
-              _role = role;
-              _authScreen = ScreenId.login;
-            });
-            ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
-          },
-          onSignup: (UserRole role) {
-            // Navigate directly to signup screen from role selection.
-            setState(() {
-              _role = role;
-              _signupReturnScreen = ScreenId.roleSelection;
-              _authScreen = ScreenId.signup;
-            });
-            ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
-          },
-          onGuestDiscover: () {
-            setState(() {
-              _authScreen = ScreenId.guestShell;
-              _nestedStack.clear();
-            });
-          },
-          onScanQr: () {
-            // Open QR scanner even without an account; back returns to role selection.
-            setState(() {
-              _authScreen = ScreenId.qrScanner;
-              _nestedStack.clear();
-            });
-          },
-        );
-      case ScreenId.merchantOnboarding:
-        return MerchantOnboardingScreen(
-          onBack: () {
-            if (_isDualProfile) {
-              // Dual-profile user is cancelling merchant creation → return to
-              // client shell cleanly rather than dropping them into role selection.
-              setState(() {
-                _role = UserRole.client;
-                _authScreen = ScreenId.clientHome;
-                _activeTab = 'home';
-                _nestedStack.clear();
-              });
-            } else if (ref.read(authStateProvider) is Authenticated) {
-              // Signed-in merchant who backed out of the wizard up to here:
-              // role selection would leave a live session on a pre-auth
-              // screen. Offer a clean sign-out instead.
-              unawaited(_confirmLeaveOnboardingAndSignOut());
-            } else {
-              setState(() => _authScreen = ScreenId.roleSelection);
-            }
-          },
-          onNext: () => setState(
-              () => _authScreen = ScreenId.merchantSubcategorySelection),
-        );
-      case ScreenId.merchantSubcategorySelection:
-        return SubcategorySelectionScreen(
-          onBack: () =>
-              setState(() => _authScreen = ScreenId.merchantOnboarding),
-          onNext: () => setState(() => _authScreen = ScreenId.merchantBenefits),
-        );
-      case ScreenId.merchantBenefits:
-        return MerchantBenefitsScreen(
-          onBack: _backFromMerchantBenefits,
-          onNext: () {
-            final isAuthenticated =
-                ref.read(authStateProvider) is Authenticated;
-            if (isAuthenticated) {
-              // User is already signed in (adding a merchant profile to an
-              // existing client account). Skip signup and go straight to the
-              // merchant profile form which creates the merchant doc.
-              setState(() => _authScreen = ScreenId.merchantProfileForm);
-            } else {
-              // New user arriving from the unauthenticated onboarding funnel.
-              setState(() {
-                _role = UserRole.merchant;
-                _signupReturnScreen = ScreenId.merchantBenefits;
-                _authScreen = ScreenId.signup;
-              });
-              ref
-                  .read(roleCacheServiceProvider)
-                  .saveLastSelectedRole(UserRole.merchant);
-            }
-          },
-        );
-      case ScreenId.login:
-        return LoginScreen(
-          role: _role ?? UserRole.client,
-          onBack: _handleBackToRole,
-          onSignup: () => setState(() {
-            _signupReturnScreen = ScreenId.login;
-            _authScreen = ScreenId.signup;
-          }),
-          onNavigateToOAuthCompletion: () {
-            setState(() {
-              _oauthCompletionReturnScreen = ScreenId.login;
-              _authScreen = ScreenId.oauthCompletion;
-            });
-          },
-        );
-      case ScreenId.signup:
-        return SignupScreen(
-          role: _role ?? UserRole.client,
-          onBack: _backFromSignup,
-          onNavigateToOtp: (data) {
-            setState(() {
-              _verificationId = data.verificationId;
-              _signupEmail = data.email;
-              _signupPassword = data.password;
-              _phoneNumber = data.phone;
-              _authScreen = ScreenId.otp;
-            });
-          },
-          onNavigateToOAuthCompletion: () {
-            setState(() {
-              _oauthCompletionReturnScreen = ScreenId.signup;
-              _authScreen = ScreenId.oauthCompletion;
-            });
-          },
-          onSignupComplete: _routeAfterOtpSignupComplete,
-        );
-      case ScreenId.oauthCompletion:
-        return OAuthCompletionScreen(
-          role: _role ?? UserRole.client,
-          onCancelled: () {
-            // Cancel route — controller already signed the OAuth user out
-            // and reset itself to idle. Return to whichever screen
-            // invoked the flow so the user lands where they expect.
-            if (mounted) {
-              setState(() => _authScreen = _oauthCompletionReturnScreen);
-            }
-          },
-          onCompleted: () {
-            // Profile was created — route explicitly (same pattern as OTP
-            // signup) so Firestore lag cannot sign the user out.
-            _routeAfterOAuthSignIn();
-          },
-        );
-      case ScreenId.otp:
-        return OTPScreen(
-          onBack: _handleBackToLogin,
-          onSignupComplete: _routeAfterOtpSignupComplete,
-          userId: _signupUserId ?? '',
-          phone: _phoneNumber ?? '',
-          verificationId: _verificationId,
-          email: _signupEmail ?? '',
-          password: _signupPassword ?? '',
-          role: _role ?? UserRole.client,
-          otpUnavailableMessage: _otpUnavailableMessage,
-          onResend: (verificationId) => _verificationId = verificationId,
-        );
-      case ScreenId.clientOnboarding:
-        return ClientOnboardingScreen(
-          onComplete: () {
-            setState(() {
-              _authScreen = ScreenId.clientHome;
-              _activeTab = 'home';
-            });
-            _consumeWaitingLinksAfterOnboarding();
-          },
-        );
-      case ScreenId.clientHome:
-        return ClientHomeScreen(
-          onNavigate: _handleNavigate,
-          isDualProfile: _isDualProfile,
-          onStoreSelect: (merchantId) {
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            setState(() {
-              _pushNestedScreen(ScreenId.storeProfile);
-            });
-          },
-          onPromotionSelect: (merchantId, promotionId) {
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            ref
-                .read(store_profile_providers
-                    .pendingStorePromotionIdProvider.notifier)
-                .state = promotionId.isEmpty ? null : promotionId;
-            setState(() => _pushNestedScreen(ScreenId.storeProfile));
-          },
-        );
-      case ScreenId.guestShell:
-        return GuestShellScreen(
-          onBack: () => setState(() {
-            _authScreen = ScreenId.roleSelection;
-            _nestedStack.clear();
-          }),
-          onStoreSelect: (merchantId) {
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            setState(() => _pushNestedScreen(ScreenId.storeProfile));
-          },
-          onSignUp: () => setState(() {
-            _signupReturnScreen = ScreenId.guestShell;
-            _authScreen = ScreenId.signup;
-            _nestedStack.clear();
-          }),
-          onSignIn: () => setState(() {
-            _authScreen = ScreenId.login;
-            _nestedStack.clear();
-          }),
-        );
-      case ScreenId.discovery:
-        return DiscoveryScreen(
-          onBack: _handleBackFromDiscovery,
-          onNotifications: _openNotificationsScreen,
-          isDualProfile: _isDualProfile,
-          onStoreSelect: (merchantId) {
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            setState(() {
-              _pushNestedScreen(ScreenId.storeProfile);
-            });
-          },
-        );
-      case ScreenId.qrScanner:
-        return QRScannerScreen(
-          onBack: () {
-            final authState = ref.read(authControllerProvider);
-            if (authState is Authenticated) {
-              // Logged-in users reach the scanner from a sub-page (e.g. the
-              // Fidélité FAB). Pop one level so back returns to that opener,
-              // not the root home/vitrine.
-              _handleBackFromNested();
-            } else {
-              setState(() {
-                _authScreen = ScreenId.roleSelection;
-                _nestedStack.clear();
-                _role = null;
-              });
-            }
-          },
-          onVitrineMerchantFound: (merchantId) {
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            ref
-                .read(store_profile_providers
-                    .pendingVitrineScanIntentProvider.notifier)
-                .state = store_profile_providers.VitrineScanIntent.fromQrOrNfc;
-            final authState = ref.read(authControllerProvider);
-            setState(() {
-              if (authState is Authenticated) {
-                // After a scan the back arrow must land on "Mon Carnet",
-                // never back on the scanner: rebase the stack on the home
-                // tab with the vitrine as the only nested screen.
-                _authScreen = ScreenId.clientHome;
-                _activeTab = 'home';
-                _nestedStack
-                  ..clear()
-                  ..add(ScreenId.storeProfile);
-              } else {
-                // Guest scan (no account): keep the scanner underneath so
-                // back returns to it, then to role selection.
-                _pushNestedScreen(ScreenId.storeProfile);
-              }
-            });
-          },
-        );
-      case ScreenId.loyalty:
-        return LoyaltyCardsScreen(
-          onBack: _handleBackFromNested,
-          onNotifications: _openNotificationsScreen,
-          // Scan-only passage validation: the FAB opens the QR/NFC scanner
-          // (which routes through the vitrine scan funnel) instead of the
-          // legacy BLE broadcast screen.
-          onScan: () => _handleNavigate('qr-scanner'),
-          onSwitchToMerchant:
-              _isDualProfile ? () => unawaited(_switchToMerchant()) : null,
-          onStoreTap: (merchantId) {
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            setState(() => _pushNestedScreen(ScreenId.storeProfile));
-          },
-        );
-      case ScreenId.storeProfile:
-        return StoreProfileScreen(
-          onBack: _handleBackFromNested,
-          onNotifications: _openNotificationsScreen,
-          onMessage: () => setState(() => _pushNestedScreen(ScreenId.messages)),
-          onReserve: _handleBackToBase,
-          onRequestLogin: () {
-            // Preserve the current merchant so that after the user logs in,
-            // _tryConsumePendingVitrineLink reopens the store profile
-            // automatically — no need to scan again.
-            final mid = ref
-                .read(store_profile_providers.selectedStoreMerchantIdProvider);
-            _guestVitrineFromDeepLink = false;
-            setState(() {
-              if (mid != null && mid.isNotEmpty) {
-                _pendingVitrineMerchantId = mid;
-              }
-              _nestedStack.clear();
-              _role = null;
-              _authScreen = ScreenId.login;
-            });
-          },
-        );
-      case ScreenId.notifications:
-        return NotificationsScreen(
-          onBack: _handleBackToBase,
-          onMerchantTap: (merchantId) {
-            if (merchantId.isEmpty) {
-              // Empty-state "Découvrir" button
-              setState(() {
-                _authScreen = ScreenId.discovery;
-                _activeTab = 'discovery';
-                _nestedStack.clear();
-              });
-              return;
-            }
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            setState(() => _pushNestedScreen(ScreenId.storeProfile));
-          },
-          onPromotionTap: (merchantId, promotionId) {
-            // Set the merchant target AND the one-shot promotion deep-link
-            // so the storefront opens directly into the promotion detail
-            // sheet on arrival. Previously the promotionId was ignored
-            // and the user was dropped on the storefront — they then had
-            // to scroll to find the promotion the notification was about.
-            ref
-                .read(store_profile_providers
-                    .selectedStoreMerchantIdProvider.notifier)
-                .state = merchantId;
-            ref
-                .read(store_profile_providers
-                    .pendingStorePromotionIdProvider.notifier)
-                .state = promotionId.isEmpty ? null : promotionId;
-            setState(() => _pushNestedScreen(ScreenId.storeProfile));
-          },
-          // Bon / loyalty rows and matching FCM taps land on Mes avantages
-          // (with dual-profile role switch when needed) — see
-          // [_openClientLoyaltyMesAvantagesFromNotification] / [_handleFcmTap].
-          onBonTap: _openClientLoyaltyMesAvantagesFromNotification,
-        );
-      case ScreenId.messages:
-        return MessagesScreen(
-          role: _role ?? UserRole.client,
-          onBack: _handleBackFromNested,
-          onConversationSelect: () {},
-        );
-      case ScreenId.clientProfile:
-        return ClientProfileScreen(
-          onBack: _handleBackToBase,
-          isDualProfile: _isDualProfile,
-          onCreateProAccount: () {
-            // PersonalInformationScreen is pushed on the root navigator on top
-            // of the shell. If we just switch state below, that pushed screen
-            // stays on top and hides the new merchant onboarding screens.
-            // Pop everything down to the shell's root route first.
-            Navigator.of(context).popUntil((route) => route.isFirst);
-            unawaited(_switchToMerchant());
-          },
-          onNavigate: _handleNavigate,
-        );
-      case ScreenId.merchantClients:
-        return ClientListScreen(
-          onBack: _handleBackToBase,
-          onClientSelect: () {},
-          isDualProfile: _isDualProfile,
-          onSwitchRole: () => _handleNavigate('switch-to-client'),
-          onShowQr: () => _handleNavigate('qr-code'),
-          onNavigate: _handleNavigate,
-        );
-      case ScreenId.merchantPromotions:
-        return PromotionsManagementScreen(
-          onNavigate: _handleNavigate,
-          onBack: _handleBackToBase,
-        );
-      case ScreenId.merchantQr:
-        return MerchantQRCodeScreen(onBack: _handleBackFromNested);
-      case ScreenId.merchantMessages:
-        return MessagesScreen(
-          role: _role ?? UserRole.merchant,
-          onBack: _handleBackFromNested,
-          onConversationSelect: () {},
-        );
-      case ScreenId.merchantProfile:
-        return MerchantSettingsScreen(
-          onNavigate: _handleNavigate,
-          onBack: _handleBackToBase,
-        );
-      case ScreenId.merchantEFidelite:
-        return EFideliteScreen(
-          onBack: _handleBackFromNested,
-        );
-      case ScreenId.merchantAccountPreferences:
-        // The merchant "Préférences du compte pro" entry now opens the
-        // personal-info edit screen directly — no intermediate landing page.
-        // Editing here writes through to Firestore via
-        // [updateClientBasicInfoProvider] (already wired in this screen's
-        // _save method).
-        //
-        // A merchant on this screen sees a secondary-role CTA — the action
-        // is creating a Yuztoo client carnet (so they can use the app from
-        // the client side too), NOT creating a pro account they already
-        // have. The previous label "Créer un compte pro" was the
-        // user-reported regression.
-        return PersonalInformationScreen(
-          onBack: _handleBackFromNested,
-          isDualProfile: _isDualProfile,
-          createOtherRoleLabel: 'Créer un carnet Yuztoo',
-          onCreateProAccount: () => unawaited(_switchToClient()),
-          onOpenYuztooPage: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const YuztooContactScreen(),
-            ),
-          ),
-        );
-      case ScreenId.merchantSecurity:
-        return IdentificationSecurityScreen(
-          onBack: _handleBackFromNested,
-          onAccountDeleted: () {
-            if (!mounted) return;
-            setState(() {
-              _nestedStack.clear();
-              _role = null;
-              _authScreen = ScreenId.roleSelection;
-            });
-            unawaited(_stopMerchantRealtimeServices());
-            unawaited(_clearAuthTransientDrafts());
-          },
-        );
-      case ScreenId.merchantDataPrivacy:
-        return DataPrivacyScreen(
-          onBack: _handleBackFromNested,
-          onAccountDeleted: () {
-            if (!mounted) return;
-            setState(() {
-              _nestedStack.clear();
-              _role = null;
-              _authScreen = ScreenId.roleSelection;
-            });
-            unawaited(_stopMerchantRealtimeServices());
-            unawaited(_clearAuthTransientDrafts());
-          },
-        );
-      case ScreenId.merchantProfileSummary:
-        return MerchantProfileSummaryScreen(
-          onBack: _handleBackFromNested,
-          onNavigate: _handleNavigate,
-        );
-      case ScreenId.merchantIdentityEdit:
-        return MerchantIdentityEditScreen(onBack: _handleBackFromNested);
-      case ScreenId.merchantStorefrontEditProfile:
-        return StorefrontEditProfileScreen(onBack: _handleBackFromNested);
-      case ScreenId.merchantStats:
-        return MerchantStatsScreen(onBack: _handleBackFromNested);
-      case ScreenId.merchantStorefront:
-        return StorefrontScreen(
-          onNavigate: _handleNavigate,
-          isDualProfile: _isDualProfile,
-        );
-      case ScreenId.merchantProfileForm:
-        return MerchantProfileFormScreen(
-          // A dual-profile user already completed client onboarding — skip
-          // the personal-info steps (owner name, DOB, logo) since that
-          // data is already on the account.
-          skipPersonalInfo: _isDualProfile,
-          onBack: () {
-            if (_isDualProfile) {
-              // Dual-profile user is abandoning merchant creation →
-              // return to the client shell gracefully.
-              setState(() {
-                _role = UserRole.client;
-                _authScreen = ScreenId.clientHome;
-                _activeTab = 'home';
-                _nestedStack.clear();
-              });
-            } else {
-              // New-user path: back → benefits screen.
-              setState(() => _authScreen = ScreenId.merchantBenefits);
-            }
-          },
-          onComplete: () {
-            setState(() {
-              _authScreen = ScreenId.merchantStorefront;
-              _activeTab = 'storefront';
-            });
-            _consumeWaitingLinksAfterOnboarding();
-          },
-        );
-      case ScreenId.merchantRappels:
-        return RappelsScreen(
-          onNavigate: _handleNavigate,
-          onBack: _handleBackToBase,
-        );
-      case ScreenId.merchantNotificationsHub:
-        return MerchantNotificationsHubScreen(
-          onBack: _handleBackFromNested,
-          onNavigate: _handleNavigate,
-          isDualProfile: _isDualProfile,
-        );
-      case ScreenId.merchantNotificationsAuto:
-        return NotificationsAutoScreen(
-          onBack: _handleBackFromNested,
-        );
-      case ScreenId.merchantPartners:
-        return MerchantPartnersScreen(
-          onBack: _handleBackFromNested,
-        );
-      case ScreenId.merchantScheduledNotifications:
-        return ScheduledNotificationsScreen(
-          onBack: _handleBackFromNested,
-        );
-      case ScreenId.merchantGratificationConfig:
-        return ClientGratificationConfigScreen(
-          onBack: _handleBackFromNested,
-        );
-      case ScreenId.merchantStorefrontLinks:
-        return MerchantStorefrontLinksScreen(
-          onBack: _handleBackFromNested,
-        );
-      case ScreenId.merchantStores:
-        if (!kMultiStoreEnabled) {
-          return const SizedBox.shrink();
-        }
-        return StoresScreen(
-          onBack: _handleBackFromNested,
-          onOpenVitrine: () {
-            setState(() {
-              _authScreen = ScreenId.merchantStorefront;
-              _nestedStack.clear();
-              _activeTab = 'storefront';
-            });
-          },
-        );
+  void _returnToClientShell() => setState(() {
+        _role = UserRole.client;
+        _authScreen = ScreenId.clientHome;
+        _activeTab = 'home';
+        _nestedStack.clear();
+      });
+
+  @override
+  void navigate(String command) => _handleNavigate(command);
+
+  @override
+  void pushNested(ScreenId screen) => setState(() => _pushNestedScreen(screen));
+
+  @override
+  void backFromNested() => _handleBackFromNested();
+
+  @override
+  void backToBase() => _handleBackToBase();
+
+  @override
+  void openNotifications() => _openNotificationsScreen();
+
+  @override
+  void openStore(String merchantId, {String? promotionId}) {
+    ref
+        .read(store_profile_providers.selectedStoreMerchantIdProvider.notifier)
+        .state = merchantId;
+    if (promotionId != null) {
+      ref
+          .read(
+              store_profile_providers.pendingStorePromotionIdProvider.notifier)
+          .state = promotionId.isEmpty ? null : promotionId;
     }
+    setState(() => _pushNestedScreen(ScreenId.storeProfile));
+  }
+
+  @override
+  void openStorefrontRoot() => setState(() {
+        _authScreen = ScreenId.merchantStorefront;
+        _nestedStack.clear();
+        _activeTab = 'storefront';
+      });
+
+  @override
+  void openDiscoveryTab() => setState(() {
+        _authScreen = ScreenId.discovery;
+        _activeTab = 'discovery';
+        _nestedStack.clear();
+      });
+
+  @override
+  void openLoyaltyBenefitsFromNotification() =>
+      _openClientLoyaltyMesAvantagesFromNotification();
+
+  @override
+  void switchToClient() => unawaited(_switchToClient());
+
+  @override
+  void switchToMerchant() => unawaited(_switchToMerchant());
+
+  @override
+  void selectRole(UserRole role) => _handleRoleSelect(role);
+
+  @override
+  void rememberRole(UserRole role) {
+    setState(() => _role = role);
+    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+  }
+
+  @override
+  void openLoginAs(UserRole role) {
+    setState(() {
+      _role = role;
+      _authScreen = ScreenId.login;
+    });
+    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+  }
+
+  @override
+  void openSignupAs(UserRole role) {
+    setState(() {
+      _role = role;
+      _signupReturnScreen = ScreenId.roleSelection;
+      _authScreen = ScreenId.signup;
+    });
+    ref.read(roleCacheServiceProvider).saveLastSelectedRole(role);
+  }
+
+  @override
+  void openGuestDiscover() => setState(() {
+        _authScreen = ScreenId.guestShell;
+        _nestedStack.clear();
+      });
+
+  @override
+  void openGuestScanner() => setState(() {
+        _authScreen = ScreenId.qrScanner;
+        _nestedStack.clear();
+      });
+
+  @override
+  void leaveGuestShell() => setState(() {
+        _authScreen = ScreenId.roleSelection;
+        _nestedStack.clear();
+      });
+
+  @override
+  void signUpFromGuest() => setState(() {
+        _signupReturnScreen = ScreenId.guestShell;
+        _authScreen = ScreenId.signup;
+        _nestedStack.clear();
+      });
+
+  @override
+  void signInFromGuest() => setState(() {
+        _authScreen = ScreenId.login;
+        _nestedStack.clear();
+      });
+
+  @override
+  void backToRoleSelection() => _handleBackToRole();
+
+  @override
+  void backToLogin() => _handleBackToLogin();
+
+  @override
+  void backFromSignup() => _backFromSignup();
+
+  @override
+  void signupFromLogin() => setState(() {
+        _signupReturnScreen = ScreenId.login;
+        _authScreen = ScreenId.signup;
+      });
+
+  @override
+  void openOAuthCompletion({required ScreenId returnTo}) => setState(() {
+        _oauthCompletionReturnScreen = returnTo;
+        _authScreen = ScreenId.oauthCompletion;
+      });
+
+  @override
+  void openOtp(SignupOtpNavigation data) => setState(() {
+        _verificationId = data.verificationId;
+        _signupEmail = data.email;
+        _signupPassword = data.password;
+        _phoneNumber = data.phone;
+        _authScreen = ScreenId.otp;
+      });
+
+  @override
+  void otpResent(String verificationId) => _verificationId = verificationId;
+
+  @override
+  void oauthCompletionCancelled() {
+    // Controller already signed the OAuth user out and reset to idle.
+    if (mounted) {
+      setState(() => _authScreen = _oauthCompletionReturnScreen);
+    }
+  }
+
+  @override
+  void routeAfterOtpSignup() => _routeAfterOtpSignupComplete();
+
+  @override
+  void routeAfterOAuthSignIn() => _routeAfterOAuthSignIn();
+
+  @override
+  void showOnboardingStep(ScreenId step) => setState(() => _authScreen = step);
+
+  @override
+  void merchantOnboardingBack() {
+    if (_isDualProfile) {
+      // Dual-profile user is cancelling merchant creation → return to
+      // client shell cleanly rather than dropping them into role selection.
+      _returnToClientShell();
+    } else if (ref.read(authStateProvider) is Authenticated) {
+      // Signed-in merchant who backed out of the wizard up to here:
+      // role selection would leave a live session on a pre-auth
+      // screen. Offer a clean sign-out instead.
+      unawaited(_confirmLeaveOnboardingAndSignOut());
+    } else {
+      setState(() => _authScreen = ScreenId.roleSelection);
+    }
+  }
+
+  @override
+  void merchantBenefitsBack() => _backFromMerchantBenefits();
+
+  @override
+  void merchantBenefitsNext() {
+    if (ref.read(authStateProvider) is Authenticated) {
+      // Already signed in (adding a merchant profile to an existing client
+      // account): skip signup, go straight to the merchant profile form.
+      setState(() => _authScreen = ScreenId.merchantProfileForm);
+    } else {
+      // New user arriving from the unauthenticated onboarding funnel.
+      setState(() {
+        _role = UserRole.merchant;
+        _signupReturnScreen = ScreenId.merchantBenefits;
+        _authScreen = ScreenId.signup;
+      });
+      ref
+          .read(roleCacheServiceProvider)
+          .saveLastSelectedRole(UserRole.merchant);
+    }
+  }
+
+  @override
+  void clientOnboardingDone() {
+    setState(() {
+      _authScreen = ScreenId.clientHome;
+      _activeTab = 'home';
+    });
+    _consumeWaitingLinksAfterOnboarding();
+  }
+
+  @override
+  void merchantProfileFormBack() {
+    if (_isDualProfile) {
+      // Dual-profile user is abandoning merchant creation → client shell.
+      _returnToClientShell();
+    } else {
+      // New-user path: back → benefits screen.
+      setState(() => _authScreen = ScreenId.merchantBenefits);
+    }
+  }
+
+  @override
+  void merchantProfileFormDone() {
+    setState(() {
+      _authScreen = ScreenId.merchantStorefront;
+      _activeTab = 'storefront';
+    });
+    _consumeWaitingLinksAfterOnboarding();
+  }
+
+  @override
+  void backFromDiscovery() => _handleBackFromDiscovery();
+
+  @override
+  void backFromScanner() {
+    if (ref.read(authControllerProvider) is Authenticated) {
+      // Logged-in users reach the scanner from a sub-page (e.g. the
+      // Fidélité FAB). Pop one level so back returns to that opener,
+      // not the root home/vitrine.
+      _handleBackFromNested();
+    } else {
+      setState(() {
+        _authScreen = ScreenId.roleSelection;
+        _nestedStack.clear();
+        _role = null;
+      });
+    }
+  }
+
+  @override
+  void vitrineScanned(String merchantId) {
+    ref
+        .read(store_profile_providers.selectedStoreMerchantIdProvider.notifier)
+        .state = merchantId;
+    ref
+        .read(store_profile_providers.pendingVitrineScanIntentProvider.notifier)
+        .state = store_profile_providers.VitrineScanIntent.fromQrOrNfc;
+    final authState = ref.read(authControllerProvider);
+    setState(() {
+      if (authState is Authenticated) {
+        // After a scan the back arrow must land on "Mon Carnet",
+        // never back on the scanner: rebase the stack on the home
+        // tab with the vitrine as the only nested screen.
+        _authScreen = ScreenId.clientHome;
+        _activeTab = 'home';
+        _nestedStack
+          ..clear()
+          ..add(ScreenId.storeProfile);
+      } else {
+        // Guest scan (no account): keep the scanner underneath so
+        // back returns to it, then to role selection.
+        _pushNestedScreen(ScreenId.storeProfile);
+      }
+    });
+  }
+
+  @override
+  void requestLoginFromStore() {
+    // Preserve the current merchant so that after the user logs in,
+    // _tryConsumePendingVitrineLink reopens the store profile
+    // automatically — no need to scan again.
+    final mid =
+        ref.read(store_profile_providers.selectedStoreMerchantIdProvider);
+    _guestVitrineFromDeepLink = false;
+    setState(() {
+      if (mid != null && mid.isNotEmpty) {
+        _pendingVitrineMerchantId = mid;
+      }
+      _nestedStack.clear();
+      _role = null;
+      _authScreen = ScreenId.login;
+    });
+  }
+
+  @override
+  void accountDeleted() {
+    if (!mounted) return;
+    setState(() {
+      _nestedStack.clear();
+      _role = null;
+      _authScreen = ScreenId.roleSelection;
+    });
+    unawaited(_stopMerchantRealtimeServices());
+    unawaited(_clearAuthTransientDrafts());
   }
 }
