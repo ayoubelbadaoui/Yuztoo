@@ -56,21 +56,23 @@ class FinalizeOAuthSignup {
     }
 
     final emailCheck = await _verifyEmail.call(email: email);
-    if (emailCheck.isLeft) {
-      return Left<AppFailure, Unit>(emailCheck.leftOrNull!);
+    if (emailCheck case Left(value: final failure)) {
+      return Left<AppFailure, Unit>(failure);
     }
 
     final normalizedPhone = phoneNumber.trim();
     if (normalizedPhone.isNotEmpty) {
       final phoneCheck = await _verifyPhone.call(phoneNumber: normalizedPhone);
-      if (phoneCheck.isLeft) {
-        return Left<AppFailure, Unit>(phoneCheck.leftOrNull!);
+      if (phoneCheck case Left(value: final failure)) {
+        return Left<AppFailure, Unit>(failure);
       }
     }
 
     final providerIdentity = oauthIdentityForCreateUserDocument(authUser);
-    final firstName = _firstNonBlank(firstNameOverride, providerIdentity.firstName);
-    final lastName = _firstNonBlank(lastNameOverride, providerIdentity.lastName);
+    final firstName =
+        _firstNonBlank(firstNameOverride, providerIdentity.firstName);
+    final lastName =
+        _firstNonBlank(lastNameOverride, providerIdentity.lastName);
     final composedDisplayName = _composeDisplayName(
       firstName: firstName,
       lastName: lastName,
@@ -87,8 +89,8 @@ class FinalizeOAuthSignup {
       displayName: composedDisplayName,
       photoUrl: providerIdentity.photoUrl,
     );
-    if (createResult.isLeft) {
-      return Left<AppFailure, Unit>(createResult.leftOrNull!);
+    if (createResult case Left(value: final failure)) {
+      return Left<AppFailure, Unit>(failure);
     }
 
     return const Right<AppFailure, Unit>(unit);

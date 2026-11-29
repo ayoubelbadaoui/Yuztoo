@@ -7,8 +7,15 @@ sealed class Either<L, R> {
   bool get isLeft => this is Left<L, R>;
   bool get isRight => this is Right<L, R>;
 
-  L? get leftOrNull => this is Left<L, R> ? (this as Left<L, R>).value : null;
-  R? get rightOrNull => this is Right<L, R> ? (this as Right<L, R>).value : null;
+  L? get leftOrNull => switch (this) {
+        Left<L, R>(:final value) => value,
+        Right<L, R>() => null,
+      };
+
+  R? get rightOrNull => switch (this) {
+        Left<L, R>() => null,
+        Right<L, R>(:final value) => value,
+      };
 }
 
 class Left<L, R> extends Either<L, R> {
@@ -24,5 +31,6 @@ class Right<L, R> extends Either<L, R> {
   final R value;
 
   @override
-  T fold<T>(T Function(L value) left, T Function(R value) right) => right(value);
+  T fold<T>(T Function(L value) left, T Function(R value) right) =>
+      right(value);
 }

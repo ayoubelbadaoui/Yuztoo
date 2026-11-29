@@ -8,6 +8,7 @@ import '../../core/application/use_cases/sign_out.dart';
 import '../../core/application/use_cases/update_last_login_at.dart';
 import '../../core/application/use_cases/patch_user_document.dart';
 import '../../core/domain/entities/auth_user.dart';
+import '../../../../core/domain/core/either.dart';
 import '../../../../types.dart';
 import 'finalize_oauth_signup.dart';
 import 'oauth_signup_outcome.dart';
@@ -95,51 +96,50 @@ class OAuthSignupController extends StateNotifier<OAuthSignupState> {
         break;
     }
 
-    if (outcome is OAuthSignupOutcomeFailure) {
-      _setOAuthFirestorePending(false);
-      _clearRoutingHints();
-      if (outcome.cancelled) {
+    switch (outcome) {
+      case OAuthSignupOutcomeFailure(:final failure, :final cancelled):
+        _setOAuthFirestorePending(false);
+        _clearRoutingHints();
         // Sheet dismissed — silently return to the signup form. No error
         // banner: cancellation is not a failure.
-        state = const OAuthSignupIdle();
-        return;
-      }
-      state = OAuthSignupError(
-        message: AuthErrorMapper.displayMessage(outcome.failure),
-      );
-      return;
-    }
+        state = cancelled
+            ? const OAuthSignupIdle()
+            : OAuthSignupError(
+                message: AuthErrorMapper.displayMessage(failure));
 
-    if (outcome is OAuthSignupOutcomeExistingUser) {
-      // Existing user — let the shell drive routing. Keep the spinner
-      // visible until the auth stream re-emits and the shell unmounts
-      // the signup screen. Clearing the pending flag IS what unblocks
-      // the shell, so it must come BEFORE the refresh.
-      _setOAuthFirestorePending(false);
-      state = const OAuthSignupExistingUser();
-      unawaited(_authController.refreshAuthState());
-      return;
-    }
+      case OAuthSignupOutcomeExistingUser():
+        // Existing user — let the shell drive routing. Keep the spinner
+        // visible until the auth stream re-emits and the shell unmounts
+        // the signup screen. Clearing the pending flag IS what unblocks
+        // the shell, so it must come BEFORE the refresh.
+        _setOAuthFirestorePending(false);
+        state = const OAuthSignupExistingUser();
+        unawaited(_authController.refreshAuthState());
 
-    if (outcome is OAuthSignupOutcomeNeedsCompletion) {
-      if (outcome.provider == OAuthSignupProvider.apple) {
+      case OAuthSignupOutcomeNeedsCompletion(
+          provider: OAuthSignupProvider.apple,
+          :final authUser,
+        ):
         // App Store Guideline 4: never prompt for name/email after Sign in
         // with Apple — finalize immediately using Authentication Services data.
         await _finalizeNewOAuthUser(
-          authUser: outcome.authUser,
+          authUser: authUser,
           needsName: false,
           provider: OAuthSignupProvider.apple,
           role: _getOAuthCompletionRole(),
           phoneE164: '',
         );
-        return;
-      }
-      state = OAuthSignupNeedsCompletion(
-        authUser: outcome.authUser,
-        needsName: outcome.needsName,
-        provider: outcome.provider,
-      );
-      return;
+
+      case OAuthSignupOutcomeNeedsCompletion(
+          :final authUser,
+          :final needsName,
+          :final provider,
+        ):
+        state = OAuthSignupNeedsCompletion(
+          authUser: authUser,
+          needsName: needsName,
+          provider: provider,
+        );
     }
   }
 
@@ -166,20 +166,12 @@ class OAuthSignupController extends StateNotifier<OAuthSignupState> {
       lastNameOverride: lastName,
     );
 
-    if (result.isLeft) {
-      if (provider == OAuthSignupProvider.apple) {
-        state = OAuthSignupError(
-          message: AuthErrorMapper.displayMessage(result.leftOrNull!),
-          authUser: authUser,
-          needsName: false,
-          provider: provider,
-        );
-        return;
-      }
+    if (result case Left(value: final failure)) {
       state = OAuthSignupError(
-        message: AuthErrorMapper.displayMessage(result.leftOrNull!),
+        message: AuthErrorMapper.displayMessage(failure),
         authUser: authUser,
-        needsName: needsName,
+        // Apple never shows the name fields (Guideline 4).
+        needsName: provider == OAuthSignupProvider.apple ? false : needsName,
         provider: provider,
       );
       return;
@@ -261,17 +253,19 @@ class OAuthSignupController extends StateNotifier<OAuthSignupState> {
   /// Clears a transient error so the signup screen renders the normal
   /// form again (used after the user reads / dismisses the error).
   void dismissError() {
-    if (state is OAuthSignupError) {
-      final err = state as OAuthSignupError;
-      if (err.authUser != null) {
-        state = OAuthSignupNeedsCompletion(
-          authUser: err.authUser!,
-          needsName: err.needsName,
-          provider: err.provider,
-        );
-      } else {
-        state = const OAuthSignupIdle();
-      }
+    if (state
+        case OAuthSignupError(
+          :final authUser,
+          :final needsName,
+          :final provider
+        )) {
+      state = authUser != null
+          ? OAuthSignupNeedsCompletion(
+              authUser: authUser,
+              needsName: needsName,
+              provider: provider,
+            )
+          : const OAuthSignupIdle();
     }
   }
 
