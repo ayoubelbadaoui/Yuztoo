@@ -209,6 +209,24 @@ void main() {
         c.dispose();
       });
     }
+
+    test('W11-C3b saves finishing out of order: the newer (off) finishes '
+        'first, the older (on) later → stays off', () async {
+      final (c, repo) = await ready();
+      final n = c.read(analyticsConsentControllerProvider('u1').notifier);
+      final a = n.setConsent(true);
+      await Future<void>.delayed(Duration.zero);
+      final b = n.setConsent(false);
+      await Future<void>.delayed(Duration.zero);
+      repo.gates[1].complete(); // newest first
+      await b;
+      expect((st(c) as ConsentReady).value, isFalse);
+      repo.gates[0].complete(); // stale success arrives last
+      await a;
+      final s = st(c) as ConsentReady;
+      expect((s.confirmed, s.value), (false, false));
+      c.dispose();
+    });
   });
 
   testWidgets('W07-C4 export request goes through the repository', (t) async {

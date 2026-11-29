@@ -28,5 +28,9 @@ void main() {
         reason: 'consent is unknown after a failed read; a toggle would '
             'overwrite a value the user never saw (shown: '
             '${usable.map((s) => s.value).toList()})');
+    // W11: the failure must surface as « Réessayer », not an endless
+    // spinner (the repository throws synchronously here).
+    expect(find.text('Réessayer'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

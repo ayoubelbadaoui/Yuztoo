@@ -11,10 +11,14 @@ const _domainDirs = [
 ];
 
 final _forbidden = <String, RegExp>{
-  'Firestore SDK': RegExp(r"^import 'package:cloud_firestore/"),
-  'infrastructure': RegExp(r"^import '[^']*/infrastructure/"),
-  'presentation': RegExp(r"^import '[^']*/presentation/"),
-  'Flutter': RegExp(r"^import 'package:flutter/"),
+  // Any import / export line, single or double quoted, including a
+  // conditional alternative on the same line (W11 hardening).
+  'Firestore SDK': RegExp(r"""^(?:import|export)\b.*['"]package:cloud_firestore/"""),
+  'infrastructure':
+      RegExp(r"""^(?:import|export)\b.*['"][^'"]*/infrastructure/"""),
+  'presentation':
+      RegExp(r"""^(?:import|export)\b.*['"][^'"]*/presentation/"""),
+  'Flutter': RegExp(r"""^(?:import|export)\b.*['"]package:flutter/"""),
 };
 
 void main() {

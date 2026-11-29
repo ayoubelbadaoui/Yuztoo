@@ -20,9 +20,12 @@ const _prefsFree = <String>[
   'lib/feature/merchant/presentation/merchant_profile_form_screen.part.dart',
 ];
 
-final _sdk = RegExp(
-    r"^import '(package:(shared_preferences|cloud_firestore|path_provider)/|dart:io')");
-final _prefs = RegExp(r"^import 'package:shared_preferences/");
+// Any import / export line, single or double quoted, including a
+// conditional alternative on the same line (W11 hardening).
+final _sdk = RegExp(r"""^(?:import|export)\b.*['"]"""
+    r"""(package:(shared_preferences|cloud_firestore|path_provider)/|dart:io['"])""");
+final _prefs =
+    RegExp(r"""^(?:import|export)\b.*['"]package:shared_preferences/""");
 
 Iterable<File> _files(String path) {
   final p = '$_root/$path';

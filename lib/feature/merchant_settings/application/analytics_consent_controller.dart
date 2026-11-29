@@ -49,7 +49,11 @@ class AnalyticsConsentController
   @override
   AnalyticsConsentState build(String uid) {
     ref.onDispose(() => _disposed = true);
-    _load();
+    // Start after build returns: a synchronous failure (the repository
+    // cannot even be created) would otherwise be emitted during build and
+    // then overwritten by the returned ConsentLoading — an endless spinner
+    // instead of « Réessayer » (W11 review of W07-D1c).
+    Future<void>.microtask(_load);
     return const ConsentLoading();
   }
 
