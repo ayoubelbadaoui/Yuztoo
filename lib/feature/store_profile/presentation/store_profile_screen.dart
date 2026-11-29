@@ -4,34 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/application/precache_network_images.dart';
 import '../../../core/debug/nfc_debug_flags.dart';
 import '../../../core/shared/widgets/adaptive_image.dart';
-import '../../auth/core/application/providers.dart' as auth_providers;
 import '../../auth/core/application/providers.dart' show authStateProvider;
 import '../../auth/core/application/state/auth_state.dart' show Authenticated;
-import '../../merchant_associations/application/providers.dart';
-import '../../merchant_associations/presentation/association_group_page.dart';
-import '../../merchant_partners/application/providers.dart'
-    as partners_providers;
 import '../../merchant/domain/entities/merchant.dart';
-import '../../merchant/domain/entities/merchant_storefront_link.dart';
-import '../../merchant/domain/entities/mobility_accessibility.dart';
 import '../../merchant/application/providers.dart' as merchant_providers;
 import '../../promotions/application/providers.dart'
-    show
-        promotionEngagementKey,
-        promotionEngagementMapProvider,
-        promotionViewerIdFromAuth,
-        recordPromoViewsProvider,
-        togglePromotionLikeProvider;
+    show recordPromoViewsProvider;
 import '../../promotions/domain/entities/promotion.dart';
-import '../../promotions/domain/entities/promotion_engagement.dart';
-import '../../storefront/application/news_photo_engagement_providers.dart';
 import '../../storefront/application/profile_view_providers.dart';
-import '../../storefront/domain/entities/news_photo_engagement.dart';
 import '../../storefront/domain/entities/business_hours.dart';
 import '../../storefront/application/widgets.dart';
 import '../../loyalty/application/client_loyalty_providers.dart'
@@ -40,9 +24,12 @@ import '../../loyalty/domain/loyalty_passage_program_policy.dart';
 import '../application/providers.dart';
 import 'widgets/store_profile_banner_section.dart';
 
+import 'widgets/store_profile_top_bar.dart';
+import 'widgets/store_profile_status.dart';
+import 'widgets/store_profile_launchers.dart';
+import 'widgets/store_profile_tabs.dart';
 part 'store_profile_screen.part.dart';
 part 'store_profile_follow_coachmark.part.dart';
-part 'store_profile_top_bar.part.dart';
 
 // ── Skeleton loading screen ────────────────────────────────────────────────────
 
@@ -112,7 +99,7 @@ class _StoreProfileSkeletonState extends State<_StoreProfileSkeleton>
                 builder: (_, __) => Opacity(
                   opacity: _anim.value,
                   child: Container(
-                    height: 180 + top + _StoreProfileTopBar.contentHeight,
+                    height: 180 + top + StoreProfileTopBar.contentHeight,
                     color: const Color(0xFFE8E0D0),
                   ),
                 ),
@@ -171,7 +158,7 @@ class _StoreProfileSkeletonState extends State<_StoreProfileSkeleton>
             top: 0,
             left: 0,
             right: 0,
-            child: _StoreProfileTopBar(
+            child: StoreProfileTopBar(
               title: 'Commerce',
               onBack: widget.onBack!,
             ),
@@ -256,14 +243,14 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
     final pageAsync = ref.watch(storeProfilePageDataProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _storeProfileOverlayStyle,
+      value: storeProfileOverlayStyle,
       child: Scaffold(
         backgroundColor: StorefrontColors.backgroundLight,
         body: pageAsync.when(
           data: (data) {
             final merchant = data.merchant;
             if (merchant == null) {
-              return _StoreProfileErrorBack(
+              return StoreProfileErrorBack(
                 onBack: widget.onBack,
                 onRetry: () => ref.invalidate(storeProfilePageDataProvider),
               );
@@ -285,7 +272,7 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
                         .valueOrNull ??
                     const <String>[];
                 final isFollowing = followedIds.contains(merchant.id);
-                return _StoreProfileOffline(
+                return StoreProfileOffline(
                   onBack: widget.onBack,
                   merchantName: merchant.displayName?.isNotEmpty == true
                       ? merchant.displayName!
@@ -320,10 +307,10 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
             );
           },
           loading: () => _StoreProfileSkeleton(onBack: widget.onBack),
-          error: (_, __) => _StoreProfileErrorBack(
-                onBack: widget.onBack,
-                onRetry: () => ref.invalidate(storeProfilePageDataProvider),
-              ),
+          error: (_, __) => StoreProfileErrorBack(
+            onBack: widget.onBack,
+            onRetry: () => ref.invalidate(storeProfilePageDataProvider),
+          ),
         ),
       ),
     );

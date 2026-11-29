@@ -1,10 +1,16 @@
-part of 'store_profile_screen.dart';
+// Store profile top bar (W08 step 1: extracted from the screen library).
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../../storefront/application/widgets.dart';
 
 /// Light vitrine system bars: dark icons on white header / cream page.
 ///
 /// Android 15+ draws edge-to-edge and ignores `systemNavigationBarColor`, so
 /// the navigation buttons sit directly on the page and must be dark here.
-const SystemUiOverlayStyle _storeProfileOverlayStyle = SystemUiOverlayStyle(
+const SystemUiOverlayStyle storeProfileOverlayStyle = SystemUiOverlayStyle(
   statusBarColor: Colors.white,
   statusBarBrightness: Brightness.light,
   statusBarIconBrightness: Brightness.dark,
@@ -16,8 +22,8 @@ const SystemUiOverlayStyle _storeProfileOverlayStyle = SystemUiOverlayStyle(
 
 /// Pinned white top bar of the client vitrine: back, business name, safety
 /// menu. Always solid so the name stays readable whatever the banner image.
-class _StoreProfileTopBar extends StatelessWidget {
-  const _StoreProfileTopBar({
+class StoreProfileTopBar extends StatelessWidget {
+  const StoreProfileTopBar({
     required this.title,
     required this.onBack,
     this.onMore,
@@ -33,7 +39,7 @@ class _StoreProfileTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _storeProfileOverlayStyle,
+      value: storeProfileOverlayStyle,
       child: Container(
         padding: EdgeInsets.fromLTRB(
           12,
