@@ -7,7 +7,8 @@ import '../../../storefront/application/widgets.dart';
 import '../../application/providers.dart';
 
 class StoreMuteBellButton extends ConsumerWidget {
-  const StoreMuteBellButton({required this.userId, required this.merchantId});
+  const StoreMuteBellButton(
+      {super.key, required this.userId, required this.merchantId});
 
   final String userId;
   final String merchantId;

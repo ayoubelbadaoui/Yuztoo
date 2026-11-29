@@ -417,7 +417,7 @@ class _InfoTile extends StatelessWidget {
 
 /// Horaires tab — business hours with today highlighted.
 class StoreHoraireTab extends StatelessWidget {
-  const StoreHoraireTab({this.hours});
+  const StoreHoraireTab({super.key, this.hours});
   final BusinessHours? hours;
 
   @override
@@ -612,6 +612,7 @@ class StoreHoraireTab extends StatelessWidget {
 /// Photos are read-only; the client can like them and each open counts a view.
 class StoreActualiteTab extends ConsumerWidget {
   const StoreActualiteTab({
+    super.key,
     required this.merchantId,
     required this.imageUrls,
     this.description,
@@ -681,7 +682,7 @@ class StoreActualiteTab extends ConsumerWidget {
 
 /// Compact follower count pill.
 class StoreFollowersPill extends StatelessWidget {
-  const StoreFollowersPill({required this.count});
+  const StoreFollowersPill({super.key, required this.count});
   final int count;
 
   @override
@@ -718,7 +719,7 @@ class StoreFollowersPill extends StatelessWidget {
 
 /// PMR accessibility pill under the follower count on the vitrine.
 class StoreMobilityAccessibilityPill extends StatelessWidget {
-  const StoreMobilityAccessibilityPill({required this.level});
+  const StoreMobilityAccessibilityPill({super.key, required this.level});
 
   final MobilityAccessibility level;
 

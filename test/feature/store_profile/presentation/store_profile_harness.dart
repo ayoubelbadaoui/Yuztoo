@@ -15,14 +15,11 @@ import 'package:flutter_yuztoo/core/domain/core/failure.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';
 import 'package:flutter_yuztoo/core/infrastructure/firebase_providers.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/providers.dart';
-import 'package:flutter_yuztoo/feature/auth/core/application/state/auth_state.dart';
 import 'package:flutter_yuztoo/feature/auth/core/domain/entities/auth_user.dart';
-import 'package:flutter_yuztoo/feature/followed_merchants/application/providers.dart';
 import 'package:flutter_yuztoo/feature/followed_merchants/application/use_cases/ensure_followed_and_set_heart_level.dart';
 import 'package:flutter_yuztoo/feature/loyalty/application/client_loyalty_providers.dart';
 import 'package:flutter_yuztoo/feature/loyalty/application/use_cases/process_vitrine_scan_visit.dart';
 import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant.dart';
-import 'package:flutter_yuztoo/feature/profile/application/user_safety_providers.dart';
 import 'package:flutter_yuztoo/feature/profile/infrastructure/firestore_user_safety_repository.dart';
 import 'package:flutter_yuztoo/feature/promotions/application/providers.dart'
     show recordPromoViewsProvider;
@@ -176,7 +173,8 @@ class StoreProfileHarness {
           }),
           recordPromoViewsProvider
               .overrideWithValue(RecordPromoViews(_NoopPromotionRepo())),
-          if (scan != null) processVitrineScanVisitProvider.overrideWithValue(scan!),
+          if (scan != null)
+            processVitrineScanVisitProvider.overrideWithValue(scan!),
           if (hearts != null)
             ensureFollowedAndSetHeartLevelProvider.overrideWithValue(hearts!),
           ...extraOverrides,

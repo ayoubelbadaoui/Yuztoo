@@ -24,6 +24,7 @@ const SystemUiOverlayStyle storeProfileOverlayStyle = SystemUiOverlayStyle(
 /// menu. Always solid so the name stays readable whatever the banner image.
 class StoreProfileTopBar extends StatelessWidget {
   const StoreProfileTopBar({
+    super.key,
     required this.title,
     required this.onBack,
     this.onMore,

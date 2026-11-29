@@ -60,7 +60,8 @@ StoreProfileActions _actions({
     );
 
 void main() {
-  test('W08-A1 follow success → FollowChanged + lists and count refreshed', () async {
+  test('W08-A1 follow success → FollowChanged + lists and count refreshed',
+      () async {
     final inv = <Object>[];
     final r = await _actions(invalidated: inv)
         .follow(viewerId: 'u', merchantId: 'm1', currentlyFollowing: false);
@@ -97,7 +98,8 @@ void main() {
 
   test('W08-A5 provider wiring builds from the existing use cases', () {
     final c = ProviderContainer(overrides: [
-      toggleMerchantFollowProvider.overrideWithValue(_Toggle(const Right(unit))),
+      toggleMerchantFollowProvider
+          .overrideWithValue(_Toggle(const Right(unit))),
       ensureFollowedAndSetHeartLevelProvider
           .overrideWithValue(_Heart(const Right(unit))),
       recordProfileViewProvider.overrideWithValue(

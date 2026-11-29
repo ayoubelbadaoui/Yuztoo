@@ -8,7 +8,7 @@ import '../../../storefront/application/widgets.dart';
 import 'store_profile_top_bar.dart';
 
 class StoreProfileErrorBack extends StatelessWidget {
-  const StoreProfileErrorBack({required this.onBack, this.onRetry});
+  const StoreProfileErrorBack({super.key, required this.onBack, this.onRetry});
 
   final VoidCallback onBack;
 
@@ -78,6 +78,7 @@ class StoreProfileErrorBack extends StatelessWidget {
 /// to unfollow (production: stuck vignettes in Mon Carnet).
 class StoreProfileOffline extends StatelessWidget {
   const StoreProfileOffline({
+    super.key,
     required this.merchantName,
     required this.onBack,
     this.isFollowing = false,
@@ -206,7 +207,7 @@ class StoreProfileOffline extends StatelessWidget {
 
 /// Section header label (e.g. "Téléphone", "Adresse")
 class StoreProfileSectionLabel extends StatelessWidget {
-  const StoreProfileSectionLabel(this.text);
+  const StoreProfileSectionLabel(this.text, {super.key});
   final String text;
 
   @override

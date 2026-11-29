@@ -9,10 +9,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/feature/auth/core/application/state/auth_state.dart';
-import 'package:flutter_yuztoo/feature/client_home/application/providers.dart';
-import 'package:flutter_yuztoo/feature/loyalty/application/client_loyalty_providers.dart'
-    show pendingDirectVisitCelebrationProvider;
-import 'package:flutter_yuztoo/feature/loyalty/application/use_cases/process_vitrine_scan_visit.dart';
 import 'package:flutter_yuztoo/feature/loyalty/domain/entities/client_merchant_loyalty_progress.dart';
 import 'package:flutter_yuztoo/core/domain/core/either.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';
@@ -132,7 +128,8 @@ void main() {
       });
       await t.pumpWidget(h.app());
       await frames(t);
-      containerOf(t).read(pendingStorePromotionIdProvider.notifier).state = 'p2';
+      containerOf(t).read(pendingStorePromotionIdProvider.notifier).state =
+          'p2';
       await t.tap(find.text('Horaires')); // any rebuild
       await frames(t);
       expect(find.text('Fermer'), findsNothing, reason: 'p2 is not m1\'s');
@@ -158,7 +155,8 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('W08-C1 guest scan → connect sheet, can continue without account',
+    testWidgets(
+        'W08-C1 guest scan → connect sheet, can continue without account',
         (t) async {
       final h = StoreProfileHarness(
         initialAuth: const Unauthenticated(),
@@ -197,9 +195,9 @@ void main() {
         'for the current viewer only', (t) async {
       final views = <String>[];
       final h = StoreProfileHarness(extraOverrides: [
-        recordProfileViewProvider.overrideWithValue(
-            ({required String merchantId, required String viewerId}) async =>
-                views.add('$viewerId::$merchantId')),
+        recordProfileViewProvider.overrideWithValue((
+                {required String merchantId, required String viewerId}) async =>
+            views.add('$viewerId::$merchantId')),
       ]);
       await t.pumpWidget(h.app());
       containerOf(t).read(h.testAuthProvider.notifier).state =
@@ -235,7 +233,8 @@ void main() {
     });
   });
 
-  group('W08 per-merchant state in a reused screen (shell keeps the State)', () {
+  group('W08 per-merchant state in a reused screen (shell keeps the State)',
+      () {
     testWidgets(
         'W08-D1 a second promotion deep link (another merchant) opens its sheet',
         (t) async {

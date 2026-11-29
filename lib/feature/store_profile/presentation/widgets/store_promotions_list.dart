@@ -21,6 +21,7 @@ import '../../../storefront/application/widgets.dart';
 /// Promotions list shown in the Accueil tab.
 class StorePromotionsList extends ConsumerStatefulWidget {
   const StorePromotionsList({
+    super.key,
     required this.promotions,
     required this.onPromoTap,
   });

@@ -13,6 +13,7 @@ import '../../../storefront/application/widgets.dart';
 /// straight into the fidélité flow — no second scan.
 class FollowPassageCoachmark extends StatefulWidget {
   const FollowPassageCoachmark({
+    super.key,
     required this.targetRect,
     required this.title,
     required this.message,
