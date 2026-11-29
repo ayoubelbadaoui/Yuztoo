@@ -52,7 +52,7 @@ extension _OTPScreenFlow on _OTPScreenState {
       final verifyPhoneAndCreateUserUseCase =
           ref.read(verifyPhoneAndCreateUserProvider);
       final createUserDocUseCase = ref.read(createUserDocumentProvider);
-      final roleCache = ref.read(auth_core.roleCacheServiceProvider);
+      final roleCache = ref.read(auth_core.sessionRoleStoreProvider);
 
       final email = widget.email;
       final password = widget.password;
@@ -193,7 +193,7 @@ extension _OTPScreenFlow on _OTPScreenState {
   Future<void> _createFirestoreProfile(
     String userId, {
     required CreateUserDocument createUserDocUseCase,
-    required auth_core.RoleCacheService roleCache,
+    required auth_core.SessionRoleStore roleCache,
     required StateController<bool> pendingNotifier,
     required AuthController authController,
     required AuthRepository authRepository,

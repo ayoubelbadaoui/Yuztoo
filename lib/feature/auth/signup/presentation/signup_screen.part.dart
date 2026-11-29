@@ -290,7 +290,7 @@ extension _SignupScreenUi on _SignupScreenState {
     final createUserDoc = ref.read(createUserDocumentProvider);
     final authRepository = ref.read(auth_core.authRepositoryProvider);
     final signOutUseCase = ref.read(auth_core.signOutProvider);
-    final roleCache = ref.read(auth_core.roleCacheServiceProvider);
+    final roleCache = ref.read(auth_core.sessionRoleStoreProvider);
     final authController = ref.read(auth_core.authControllerProvider.notifier);
     final signupRole = widget.role;
 

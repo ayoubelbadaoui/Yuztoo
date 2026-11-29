@@ -103,7 +103,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     Future.microtask(() {
       if (!mounted) return;
       ref
-          .read(auth_core.roleCacheServiceProvider)
+          .read(auth_core.sessionRoleStoreProvider)
           .saveLastSelectedRole(widget.role);
       // Stale terminal OAuth states survive logout (Riverpod singleton) and
       // would paint the full-screen "Connexion…" overlay on this mount.

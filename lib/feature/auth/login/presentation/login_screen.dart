@@ -250,7 +250,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
         if (next is LoginFlowSuccess) {
           // Keep role cache aligned with resolved login (multi-role / single-role).
-          ref.read(auth_providers.roleCacheServiceProvider).saveLastSelectedRole(next.role);
+          ref.read(auth_providers.sessionRoleStoreProvider).saveLastSelectedRole(next.role);
           // Auth stream already emitted Authenticated; main.dart uses cache + _role for routing.
         } else if (next is LoginFlowError) {
           final frenchMessage = AuthErrorMapper.getFrenchMessage(next.failure);

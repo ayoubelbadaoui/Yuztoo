@@ -14,7 +14,6 @@ cross-feature feature/account_preferences/application/providers.dart -> feature/
 cross-feature feature/account_preferences/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/account_preferences/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/account_preferences/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/account_preferences/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/account_preferences/application/providers.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
 cross-feature feature/account_preferences/application/providers.dart -> feature/profile/application/refresh_user_profile_cache.dart
 cross-feature feature/account_preferences/application/providers.dart -> feature/storefront/application/providers.dart
@@ -27,7 +26,6 @@ cross-feature feature/account_preferences/presentation/account_preferences_scree
 cross-feature feature/account_preferences/presentation/account_preferences_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/account_preferences/presentation/account_preferences_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/account_preferences/presentation/account_preferences_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/account_preferences/presentation/account_preferences_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/account_preferences/presentation/account_preferences_screen.dart -> feature/profile/application/refresh_user_profile_cache.dart
 cross-feature feature/account_preferences/presentation/account_preferences_screen.dart -> feature/storefront/application/providers.dart
 cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/auth/core/application/client_onboarding_routing.dart
@@ -39,7 +37,6 @@ cross-feature feature/account_preferences/presentation/widgets/cities_section.da
 cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/profile/application/refresh_user_profile_cache.dart
 cross-feature feature/account_preferences/presentation/widgets/cities_section.dart -> feature/storefront/application/providers.dart
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/auth/core/application/client_onboarding_routing.dart
@@ -51,7 +48,6 @@ cross-feature feature/account_preferences/presentation/widgets/profile_avatar_se
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/profile/application/refresh_user_profile_cache.dart
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/storage/application/providers.dart
 cross-feature feature/account_preferences/presentation/widgets/profile_avatar_section.dart -> feature/storefront/application/providers.dart
@@ -66,7 +62,6 @@ cross-feature feature/client_home/application/providers.dart -> feature/auth/cor
 cross-feature feature/client_home/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_home/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_home/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_home/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_home/application/providers.dart -> feature/followed_merchants/domain/repositories/followed_merchants_repository.dart
 cross-feature feature/client_home/application/providers.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
 cross-feature feature/client_home/application/providers.dart -> feature/merchant/domain/entities/merchant.dart
@@ -90,7 +85,6 @@ cross-feature feature/client_home/presentation/client_home_screen.dart -> featur
 cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/discovery/application/providers.dart
 cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/followed_merchants/application/providers.dart
 cross-feature feature/client_home/presentation/client_home_screen.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
@@ -112,7 +106,6 @@ cross-feature feature/client_list/presentation/client_list_screen.dart -> featur
 cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/loyalty/application/client_loyalty_providers.dart
 cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/client_list/presentation/client_list_screen.dart -> feature/merchant/presentation/merchant_ble_scan_screen.dart
@@ -132,7 +125,6 @@ cross-feature feature/client_list/presentation/widgets/client_validation_tab.dar
 cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/loyalty/application/active_validation_providers.dart
 cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/merchant/application/providers.dart
 cross-feature feature/client_list/presentation/widgets/client_validation_tab.dart -> feature/merchant/domain/entities/client_gratification_config.dart
@@ -150,7 +142,6 @@ cross-feature feature/client_list/presentation/widgets/passage_validation_sectio
 cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/loyalty/application/active_validation_providers.dart
 cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/loyalty/domain/entities/active_validation_request.dart
 cross-feature feature/client_list/presentation/widgets/passage_validation_section.dart -> feature/loyalty/presentation/merchant_passage_validation_flow.dart
@@ -169,7 +160,6 @@ cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.d
 cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/merchant/application/providers.dart
 cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/client_list/presentation/widgets/validation_auto_toggles.dart -> feature/storage/application/providers.dart
@@ -183,7 +173,6 @@ cross-feature feature/client_notification/application/providers.dart -> feature/
 cross-feature feature/client_notification/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_notification/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_notification/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_notification/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_notification/application/providers.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
 cross-feature feature/client_notification/application/providers.dart -> feature/loyalty/infrastructure/client_loyalty_repository_provider.dart
 cross-feature feature/client_notification/application/use_cases/notify_followers_of_promotion.dart -> feature/followed_merchants/domain/repositories/followed_merchants_repository.dart
@@ -198,7 +187,6 @@ cross-feature feature/client_onboarding/application/providers.dart -> feature/au
 cross-feature feature/client_onboarding/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_onboarding/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_onboarding/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_onboarding/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/application/navigation_state_provider.dart
@@ -210,7 +198,6 @@ cross-feature feature/client_onboarding/presentation/client_onboarding_screen.da
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/core/infrastructure/user_repository_provider.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/auth/signup/presentation/widgets/city_selection_modal.dart
 cross-feature feature/client_onboarding/presentation/client_onboarding_screen.dart -> feature/merchant_onboarding/presentation/widgets/merchant_onboarding_colors.dart
@@ -226,7 +213,6 @@ cross-feature feature/discovery/application/providers.dart -> feature/auth/core/
 cross-feature feature/discovery/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/discovery/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/discovery/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/discovery/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/discovery/application/providers.dart -> feature/client_home/application/providers.dart
 cross-feature feature/discovery/application/providers.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/discovery/application/providers.dart -> feature/merchant/infrastructure/merchant_repository_provider.dart
@@ -260,7 +246,6 @@ cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/
 cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/loyalty/application/client_loyalty_providers.dart
 cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/e_fidelite/presentation/e_fidelite_screen.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
@@ -280,7 +265,6 @@ cross-feature feature/loyalty/application/active_validation_providers.dart -> fe
 cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/client_notification/infrastructure/client_notification_repository_provider.dart
 cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
 cross-feature feature/loyalty/application/active_validation_providers.dart -> feature/merchant/application/providers.dart
@@ -295,7 +279,6 @@ cross-feature feature/loyalty/application/client_loyalty_providers.dart -> featu
 cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/client_notification/infrastructure/client_notification_repository_provider.dart
 cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
 cross-feature feature/loyalty/application/client_loyalty_providers.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
@@ -316,7 +299,6 @@ cross-feature feature/loyalty/application/providers.dart -> feature/auth/core/ap
 cross-feature feature/loyalty/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/application/use_cases/claim_welcome_bon.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
 cross-feature feature/loyalty/application/use_cases/claim_welcome_bon.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/loyalty/application/use_cases/confirm_active_validation.dart -> feature/client_notification/domain/repositories/client_notification_repository.dart
@@ -364,7 +346,6 @@ cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> f
 cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/client_home/application/providers.dart
 cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/followed_merchants/application/providers.dart
 cross-feature feature/loyalty/presentation/client_ble_broadcast_screen.dart -> feature/merchant/domain/entities/merchant.dart
@@ -379,7 +360,6 @@ cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/
 cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/client_home/application/providers.dart
 cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
 cross-feature feature/loyalty/presentation/loyalty_cards_screen.dart -> feature/storefront/presentation/widgets/storefront_colors.dart
@@ -393,7 +373,6 @@ cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart 
 cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
 cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/loyalty/presentation/widgets/active_validation_sheet.dart -> feature/storefront/presentation/widgets/storefront_colors.dart
@@ -406,7 +385,6 @@ cross-feature feature/loyalty/presentation/widgets/client_validation_banner.dart
 cross-feature feature/loyalty/presentation/widgets/client_validation_banner.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/widgets/client_validation_banner.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/widgets/client_validation_banner.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/widgets/client_validation_banner.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/application/navigation_state_provider.dart
@@ -416,7 +394,6 @@ cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.d
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/widgets/loyalty_celebration_overlay.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
@@ -427,7 +404,6 @@ cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simula
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/client_list/application/providers.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/client_list/domain/entities/merchant_client_row.dart
 cross-feature feature/loyalty/presentation/widgets/merchant_passage_debug_simulate_sheet.dart -> feature/merchant/domain/entities/merchant.dart
@@ -441,7 +417,6 @@ cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dar
 cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/merchant/domain/entities/loyalty_program_config.dart
 cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/loyalty/presentation/widgets/reward_redemption_section.dart -> feature/rappels/presentation/widgets/rappels_section_header.dart
@@ -454,7 +429,6 @@ cross-feature feature/loyalty/presentation/widgets/welcome_bons_highlight.dart -
 cross-feature feature/loyalty/presentation/widgets/welcome_bons_highlight.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/loyalty/presentation/widgets/welcome_bons_highlight.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/loyalty/presentation/widgets/welcome_bons_highlight.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/loyalty/presentation/widgets/welcome_bons_highlight.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant/application/providers.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/merchant/application/providers.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
 cross-feature feature/merchant/application/providers.dart -> feature/auth/core/application/navigation_state_provider.dart
@@ -464,7 +438,6 @@ cross-feature feature/merchant/application/providers.dart -> feature/auth/core/a
 cross-feature feature/merchant/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant/application/providers.dart -> feature/client_notification/infrastructure/client_notification_repository_provider.dart
 cross-feature feature/merchant/application/providers.dart -> feature/loyalty/infrastructure/client_loyalty_repository_provider.dart
 cross-feature feature/merchant/application/providers.dart -> feature/storage/application/providers.dart
@@ -494,7 +467,6 @@ cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart ->
 cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/discovery/application/providers.dart
 cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/merchant_onboarding/application/merchant_onboarding_draft.dart
 cross-feature feature/merchant/presentation/merchant_profile_form_screen.dart -> feature/merchant_onboarding/application/onboarding_flow_provider.dart
@@ -515,7 +487,6 @@ cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.d
 cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/loyalty/domain/entities/active_validation_request.dart
 cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/loyalty/domain/loyalty_passage_program_policy.dart
 cross-feature feature/merchant/presentation/widgets/ble_client_detection_sheet.dart -> feature/loyalty/infrastructure/active_validation_repository_provider.dart
@@ -537,7 +508,6 @@ cross-feature feature/merchant_notifications/presentation/merchant_notifications
 cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/client_list/application/providers.dart
 cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart -> feature/merchant/domain/entities/merchant.dart
@@ -557,7 +527,6 @@ cross-feature feature/merchant_onboarding/application/providers.dart -> feature/
 cross-feature feature/merchant_onboarding/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_onboarding/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_onboarding/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_onboarding/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
 cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/application/navigation_state_provider.dart
@@ -567,7 +536,6 @@ cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_scree
 cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_onboarding/presentation/merchant_onboarding_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/application/navigation_state_provider.dart
@@ -577,7 +545,6 @@ cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.da
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/auth/signup/presentation/widgets/city_selection_modal.dart
 cross-feature feature/merchant_onboarding/presentation/onboarding_flow_screen.dart -> feature/storefront/domain/entities/business_hours.dart
 cross-feature feature/merchant_onboarding/presentation/subcategory_selection_screen.dart -> feature/auth/core/application/client_onboarding_routing.dart
@@ -589,7 +556,6 @@ cross-feature feature/merchant_onboarding/presentation/subcategory_selection_scr
 cross-feature feature/merchant_onboarding/presentation/subcategory_selection_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_onboarding/presentation/subcategory_selection_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_onboarding/presentation/subcategory_selection_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_onboarding/presentation/subcategory_selection_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_partners/domain/merchant_search.dart -> feature/discovery/domain/discovery_merchant_search.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
@@ -600,7 +566,6 @@ cross-feature feature/merchant_partners/presentation/merchant_partners_screen.da
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/storage/application/providers.dart
 cross-feature feature/merchant_partners/presentation/merchant_partners_screen.dart -> feature/storefront/application/providers.dart
@@ -613,7 +578,6 @@ cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> featur
 cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart
 cross-feature feature/merchant_qr/presentation/merchant_qr_screen.dart -> feature/storage/application/providers.dart
@@ -627,7 +591,6 @@ cross-feature feature/merchant_settings/application/analytics_consent_controller
 cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/storage/application/providers.dart
 cross-feature feature/merchant_settings/application/analytics_consent_controller.dart -> feature/storefront/application/providers.dart
@@ -640,7 +603,6 @@ cross-feature feature/merchant_settings/application/providers.dart -> feature/au
 cross-feature feature/merchant_settings/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/application/providers.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_settings/application/providers.dart -> feature/merchant/infrastructure/merchant_repository_provider.dart
 cross-feature feature/merchant_settings/application/providers.dart -> feature/storage/application/providers.dart
@@ -657,7 +619,6 @@ cross-feature feature/merchant_settings/presentation/client_gratification_config
 cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/merchant/domain/entities/client_gratification_config.dart
 cross-feature feature/merchant_settings/presentation/client_gratification_config_screen.dart -> feature/storage/application/providers.dart
@@ -671,7 +632,6 @@ cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart ->
 cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/auth/signup/application/delete_account_exception.dart
 cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/auth/signup/application/providers.dart
 cross-feature feature/merchant_settings/presentation/data_privacy_screen.dart -> feature/merchant/application/providers.dart
@@ -686,7 +646,6 @@ cross-feature feature/merchant_settings/presentation/identification_security_scr
 cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/login/application/providers.dart
 cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/signup/application/delete_account_exception.dart
 cross-feature feature/merchant_settings/presentation/identification_security_screen.dart -> feature/auth/signup/application/providers.dart
@@ -700,7 +659,6 @@ cross-feature feature/merchant_settings/presentation/merchant_identity_edit_scre
 cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/auth/core/domain/entities/user_profile_basics.dart
 cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/merchant_settings/presentation/merchant_identity_edit_screen.dart -> feature/merchant/infrastructure/merchant_repository_provider.dart
@@ -718,7 +676,6 @@ cross-feature feature/merchant_settings/presentation/merchant_profile_summary_sc
 cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/auth/core/domain/entities/auth_user.dart
 cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/client_list/application/providers.dart
 cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/merchant_settings/presentation/merchant_profile_summary_screen.dart -> feature/merchant/domain/entities/merchant.dart
@@ -737,7 +694,6 @@ cross-feature feature/merchant_settings/presentation/merchant_settings_screen.da
 cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/e_fidelite/application/e_fidelite_providers.dart
 cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/legal/domain/legal_document.dart
 cross-feature feature/merchant_settings/presentation/merchant_settings_screen.dart -> feature/legal/presentation/legal_document_screen.dart
@@ -753,7 +709,6 @@ cross-feature feature/merchant_settings/presentation/merchant_storefront_links_s
 cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/client_home/application/providers.dart
 cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/discovery/application/providers.dart
 cross-feature feature/merchant_settings/presentation/merchant_storefront_links_screen.dart -> feature/followed_merchants/application/providers.dart
@@ -778,7 +733,6 @@ cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> 
 cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/client_list/application/providers.dart
 cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/client_list/domain/entities/merchant_client_row.dart
 cross-feature feature/merchant_stats/presentation/merchant_stats_screen.dart -> feature/merchant/application/providers.dart
@@ -805,7 +759,6 @@ cross-feature feature/notifications/presentation/notifications_screen.dart -> fe
 cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/client_home/application/providers.dart
 cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/client_notification/application/providers.dart
 cross-feature feature/notifications/presentation/notifications_screen.dart -> feature/client_notification/domain/entities/client_notification.dart
@@ -826,7 +779,6 @@ cross-feature feature/organization/application/providers.dart -> feature/auth/co
 cross-feature feature/organization/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/organization/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/organization/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/organization/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/organization/application/providers.dart -> feature/merchant/application/providers.dart
 cross-feature feature/organization/application/providers.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/organization/application/providers.dart -> feature/merchant/infrastructure/merchant_repository_provider.dart
@@ -841,7 +793,6 @@ cross-feature feature/profile/application/providers.dart -> feature/auth/core/ap
 cross-feature feature/profile/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/profile/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/profile/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/profile/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/profile/application/providers.dart -> feature/storefront/application/providers.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
@@ -852,7 +803,6 @@ cross-feature feature/profile/application/refresh_user_profile_cache.dart -> fea
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/client_home/application/providers.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/discovery/application/providers.dart
 cross-feature feature/profile/application/refresh_user_profile_cache.dart -> feature/merchant/application/providers.dart
@@ -866,7 +816,6 @@ cross-feature feature/profile/application/user_safety_providers.dart -> feature/
 cross-feature feature/profile/application/user_safety_providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/profile/application/user_safety_providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/profile/application/user_safety_providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/profile/application/user_safety_providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/application/navigation_state_provider.dart
@@ -876,7 +825,6 @@ cross-feature feature/profile/presentation/client_profile_screen.dart -> feature
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/legal/domain/legal_document.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/legal/presentation/legal_document_screen.dart
 cross-feature feature/profile/presentation/client_profile_screen.dart -> feature/merchant_settings/presentation/data_privacy_screen.dart
@@ -890,7 +838,6 @@ cross-feature feature/profile/presentation/personal_information_screen.dart -> f
 cross-feature feature/profile/presentation/personal_information_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/profile/presentation/personal_information_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/profile/presentation/personal_information_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/profile/presentation/personal_information_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/profile/presentation/personal_information_screen.dart -> feature/storage/application/providers.dart
 cross-feature feature/profile/presentation/personal_information_screen.dart -> feature/storefront/application/providers.dart
 cross-feature feature/promotions/application/providers.dart -> feature/auth/core/application/client_onboarding_routing.dart
@@ -902,7 +849,6 @@ cross-feature feature/promotions/application/providers.dart -> feature/auth/core
 cross-feature feature/promotions/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/promotions/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/promotions/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/promotions/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/promotions/application/providers.dart -> feature/client_notification/application/providers.dart
 cross-feature feature/promotions/application/providers.dart -> feature/client_notification/domain/entities/client_notification.dart
 cross-feature feature/promotions/application/providers.dart -> feature/client_notification/infrastructure/client_notification_repository_provider.dart
@@ -923,7 +869,6 @@ cross-feature feature/promotions/presentation/promotions_management_screen.dart 
 cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/client_notification/application/promotion_delivery.dart
 cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/promotions/presentation/promotions_management_screen.dart -> feature/merchant_associations/presentation/association_section.dart
@@ -944,7 +889,6 @@ cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> 
 cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/auth/core/domain/entities/auth_user.dart
 cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/client_home/application/providers.dart
 cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/discovery/application/providers.dart
 cross-feature feature/qr_scanner/application/nfc_debug_passage_emulator.dart -> feature/followed_merchants/application/providers.dart
@@ -969,7 +913,6 @@ cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.d
 cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/client_home/application/providers.dart
 cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/discovery/application/providers.dart
 cross-feature feature/qr_scanner/presentation/widgets/nfc_debug_emulator_sheet.dart -> feature/followed_merchants/application/providers.dart
@@ -993,7 +936,6 @@ cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_
 cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/client_home/application/providers.dart
 cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/merchant/application/providers.dart
 cross-feature feature/qr_scanner/presentation/widgets/qr_scanner_debug_simulate_sheet.dart -> feature/merchant/domain/entities/merchant.dart
@@ -1008,7 +950,6 @@ cross-feature feature/rappels/application/providers.dart -> feature/auth/core/ap
 cross-feature feature/rappels/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/rappels/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/rappels/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/rappels/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/rappels/application/providers.dart -> feature/client_notification/infrastructure/client_notification_repository_provider.dart
 cross-feature feature/rappels/application/providers.dart -> feature/followed_merchants/infrastructure/followed_merchants_repository_provider.dart
 cross-feature feature/rappels/application/providers.dart -> feature/loyalty/application/client_loyalty_providers.dart
@@ -1035,7 +976,6 @@ cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/auth/c
 cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/loyalty/application/active_validation_providers.dart
 cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/loyalty/presentation/widgets/reward_redemption_section.dart
 cross-feature feature/rappels/presentation/rappels_screen.dart -> feature/merchant/application/providers.dart
@@ -1052,7 +992,6 @@ cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -
 cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/storage/application/providers.dart
 cross-feature feature/rappels/presentation/scheduled_notifications_screen.dart -> feature/storefront/application/providers.dart
@@ -1065,7 +1004,6 @@ cross-feature feature/rappels/presentation/widgets/auto_notification_health_pane
 cross-feature feature/rappels/presentation/widgets/auto_notification_health_panel.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/rappels/presentation/widgets/auto_notification_health_panel.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/rappels/presentation/widgets/auto_notification_health_panel.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/rappels/presentation/widgets/auto_notification_health_panel.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/rappels/presentation/widgets/auto_notification_health_panel.dart -> feature/client_notification/domain/entities/client_notification.dart
 cross-feature feature/rappels/presentation/widgets/auto_notification_health_panel.dart -> feature/client_notification/infrastructure/client_notification_repository_provider.dart
 cross-feature feature/rappels/presentation/widgets/pending_clients_section.dart -> feature/client_list/application/providers.dart
@@ -1081,7 +1019,6 @@ cross-feature feature/store_profile/application/providers.dart -> feature/auth/c
 cross-feature feature/store_profile/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/application/providers.dart -> feature/client_home/application/providers.dart
 cross-feature feature/store_profile/application/providers.dart -> feature/discovery/application/providers.dart
 cross-feature feature/store_profile/application/providers.dart -> feature/followed_merchants/application/providers.dart
@@ -1103,7 +1040,6 @@ cross-feature feature/store_profile/application/store_profile_actions.dart -> fe
 cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/client_home/application/providers.dart
 cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/discovery/application/providers.dart
 cross-feature feature/store_profile/application/store_profile_actions.dart -> feature/followed_merchants/application/providers.dart
@@ -1126,7 +1062,6 @@ cross-feature feature/store_profile/presentation/store_profile_screen.dart -> fe
 cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/client_home/application/providers.dart
 cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/discovery/application/providers.dart
 cross-feature feature/store_profile/presentation/store_profile_screen.dart -> feature/followed_merchants/application/providers.dart
@@ -1152,7 +1087,6 @@ cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.
 cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/client_home/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/discovery/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_mute_bell_button.dart -> feature/followed_merchants/application/providers.dart
@@ -1180,7 +1114,6 @@ cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart
 cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/client_home/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/discovery/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_profile_tabs.dart -> feature/followed_merchants/application/providers.dart
@@ -1214,7 +1147,6 @@ cross-feature feature/store_profile/presentation/widgets/store_promotions_list.d
 cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/promotions/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/promotions/domain/entities/promotion.dart
 cross-feature feature/store_profile/presentation/widgets/store_promotions_list.dart -> feature/promotions/domain/entities/promotion_engagement.dart
@@ -1228,7 +1160,6 @@ cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart
 cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/client_home/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/discovery/application/providers.dart
 cross-feature feature/store_profile/presentation/widgets/store_safety_sheet.dart -> feature/followed_merchants/application/providers.dart
@@ -1247,7 +1178,6 @@ cross-feature feature/storefront/application/profile_edit_state.dart -> feature/
 cross-feature feature/storefront/application/profile_edit_state.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/storefront/application/profile_edit_state.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/storefront/application/profile_edit_state.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/storefront/application/profile_edit_state.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/storefront/application/profile_edit_state.dart -> feature/discovery/application/providers.dart
 cross-feature feature/storefront/application/profile_edit_state.dart -> feature/merchant/application/providers.dart
 cross-feature feature/storefront/application/profile_edit_state.dart -> feature/merchant/domain/entities/merchant.dart
@@ -1268,7 +1198,6 @@ cross-feature feature/storefront/application/providers.dart -> feature/auth/core
 cross-feature feature/storefront/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/storefront/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/storefront/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/storefront/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/storefront/application/providers.dart -> feature/merchant/application/providers.dart
 cross-feature feature/storefront/application/providers.dart -> feature/merchant/domain/entities/merchant.dart
 cross-feature feature/storefront/application/providers.dart -> feature/merchant/infrastructure/merchant_repository_provider.dart
@@ -1282,7 +1211,6 @@ cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dar
 cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/merchant/domain/entities/mobility_accessibility.dart
 cross-feature feature/storefront/presentation/storefront_edit_profile_screen.dart -> feature/merchant_onboarding/domain/catalog/merchant_category_catalog.dart
@@ -1301,7 +1229,6 @@ cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/
 cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/merchant/application/providers.dart
 cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/storage/application/providers.dart
 cross-feature feature/storefront/presentation/storefront_screen.dart -> feature/storage/domain/storage_failure.dart
@@ -1314,7 +1241,6 @@ cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feat
 cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feature/merchant/application/providers.dart
 cross-feature feature/storefront/presentation/widgets/hours_section.dart -> feature/storage/application/providers.dart
 cross-feature feature/yuztoo_contact/application/providers.dart -> feature/auth/core/application/client_onboarding_routing.dart
@@ -1325,7 +1251,6 @@ cross-feature feature/yuztoo_contact/application/providers.dart -> feature/auth/
 cross-feature feature/yuztoo_contact/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/yuztoo_contact/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/yuztoo_contact/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/yuztoo_contact/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 cross-feature feature/yuztoo_contact/presentation/yuztoo_contact_edit_screen.dart -> feature/storage/application/providers.dart
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/application/client_onboarding_routing.dart
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/application/merchant_onboarding_routing.dart
@@ -1335,7 +1260,6 @@ cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/cor
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/application/user_display_helpers.dart
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
-cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
 infrastructure-to-outer feature/auth/core/infrastructure/firebase_user_repository.dart -> feature/auth/core/application/client_profile_readiness_logic.dart
 infrastructure-to-outer feature/auth/core/infrastructure/firebase_user_repository.dart -> feature/auth/core/application/user_profile_completeness.dart
 infrastructure-to-outer feature/client_onboarding/infrastructure/shared_prefs_client_onboarding_draft_store.dart -> feature/client_onboarding/application/client_onboarding_draft.dart

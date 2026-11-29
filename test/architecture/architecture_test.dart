@@ -124,7 +124,21 @@ void main() {
       expect(barrels, isEmpty);
     });
 
-    // W10-A3 lands with its fix.
+    test('W10-A3 the concrete role cache is reachable only from auth wiring',
+        () {
+      const cache = 'feature/auth/core/infrastructure/role_cache_service.dart';
+      const allowed = {
+        'feature/auth/core/application/providers.dart', // wires the port
+      };
+      final users = [
+        for (final lib in g.libraries)
+          if (lib != cache &&
+              !allowed.contains(lib) &&
+              g.dependenciesOf(lib).containsKey(cache))
+            '$lib (${g.dependenciesOf(lib)[cache]})',
+      ];
+      expect(users, isEmpty);
+    });
   });
 
   test('ratcheted rules: exact inherited baseline', () {

@@ -34,7 +34,6 @@ import '../domain/repositories/session_role_store.dart';
 
 // Re-export infrastructure providers for use in application layer (for creating use cases)
 export '../infrastructure/auth_repository_provider.dart' show authRepositoryProvider;
-export '../infrastructure/role_cache_service.dart' show RoleCacheService;
 export '../domain/repositories/session_role_store.dart' show SessionRoleStore;
 export 'user_display_helpers.dart'
     show
@@ -43,7 +42,6 @@ export 'user_display_helpers.dart'
         resolveCityForProfile,
         resolvePhone,
         avatarInitial;
-// Note: roleCacheServiceProvider removed - not implemented yet
 
 // Export navigation state provider
 export 'navigation_state_provider.dart' show navigationStateProvider, NavigationState, NavigationLoading, NavigationUnauthenticated, NavigationAuthenticated, NavigationError;
@@ -119,15 +117,11 @@ final currentUserIdProvider = Provider<String?>((ref) {
   return state is Authenticated ? state.user.id : null;
 });
 
-/// Local cache for last selected role (fallback when Firestore role lookup fails).
-final roleCacheServiceProvider = Provider<RoleCacheService>((ref) {
-  return RoleCacheService();
-});
-
-/// Session-role port (last client / merchant shell per account). The app
-/// shell depends on this, not on the concrete cache.
+/// Session-role port: last client / merchant shell per account, the
+/// fallback when the Firestore role lookup fails. Callers depend on the
+/// port; the local cache adapter is wired only here.
 final sessionRoleStoreProvider = Provider<SessionRoleStore>(
-  (ref) => ref.watch(roleCacheServiceProvider),
+  (ref) => RoleCacheService(),
 );
 
 /// While true, [main.dart] defers routing when Firebase Auth is signed in but

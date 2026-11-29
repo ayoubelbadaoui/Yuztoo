@@ -5,7 +5,7 @@ import '../../../../types.dart';
 /// [primaryRole] is signup intent (`users/{uid}.primary_role`) and **wins** over
 /// [roles] flags (e.g. temporary client UI) and stale prefs.
 ///
-/// Returns null when ambiguous so callers can fall back to [RoleCacheService].
+/// Returns null when ambiguous so callers can fall back to the session role store.
 UserRole? roleHintFromAuthUserData({
   String? primaryRole,
   required Map<String, bool>? roles,

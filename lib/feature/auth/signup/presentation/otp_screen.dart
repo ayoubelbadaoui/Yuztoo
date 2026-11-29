@@ -98,7 +98,7 @@ class _OTPScreenState extends ConsumerState<OTPScreen> {
     // Persist role as a fallback when Firestore is unavailable.
     // This helps ensure merchant users don't get routed as client.
     Future.microtask(() {
-      ref.read(auth_core.roleCacheServiceProvider).saveLastSelectedRole(widget.role);
+      ref.read(auth_core.sessionRoleStoreProvider).saveLastSelectedRole(widget.role);
     });
 
     // Profile creation should ONLY happen after OTP verification is successful
