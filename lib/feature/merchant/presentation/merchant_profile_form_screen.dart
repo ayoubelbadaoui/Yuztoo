@@ -16,9 +16,9 @@ import '../../merchant_onboarding/application/merchant_onboarding_draft.dart';
 import '../../merchant_onboarding/application/providers.dart'
     show merchantOnboardingDraftStoreProvider;
 import '../../merchant_onboarding/application/onboarding_flow_provider.dart';
-import '../../merchant_onboarding/application/screens.dart';
+import '../../merchant_onboarding/presentation/onboarding_flow_screen.dart';
 import '../../merchant_onboarding/application/skip_personal_info_resolution.dart';
-import '../../merchant_onboarding/application/widgets.dart';
+import '../../merchant_onboarding/presentation/widgets/merchant_onboarding_colors.dart';
 import '../../profile/application/providers.dart'
     show refreshUserProfileCacheWidget;
 

@@ -7,7 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../merchant/domain/entities/merchant.dart';
 import '../../../promotions/domain/entities/promotion.dart';
 import '../../../storefront/domain/entities/business_hours.dart';
-import '../../../storefront/application/widgets.dart';
+import '../../../storefront/presentation/widgets/storefront_colors.dart';
+import '../../../storefront/presentation/widgets/navigation_tabs.dart';
 import 'store_profile_banner_section.dart';
 
 import 'store_profile_top_bar.dart';

@@ -110,7 +110,21 @@ void main() {
       expect(coreToFeature(g), isEmpty);
     });
 
-    // W10-A2, A3 land with their fixes.
+    test('W10-A2 no application library exports presentation (UI barrels)',
+        () {
+      final barrels = [
+        for (final lib in g.libraries)
+          if (Location.of(lib).layer == 'application')
+            for (final d in g.directives[lib]!)
+              if (d.kind == 'export' &&
+                  d.target != null &&
+                  g.locationOf(d.target!).layer == 'presentation')
+                '$lib exports ${d.target}',
+      ];
+      expect(barrels, isEmpty);
+    });
+
+    // W10-A3 lands with its fix.
   });
 
   test('ratcheted rules: exact inherited baseline', () {

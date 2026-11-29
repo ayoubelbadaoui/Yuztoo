@@ -8,7 +8,7 @@ import '../../application/client_loyalty_providers.dart' as loyalty_providers;
 import '../../application/providers.dart';
 import '../../../merchant/domain/entities/loyalty_program_config.dart';
 import '../../../merchant/domain/entities/merchant.dart';
-import '../../../rappels/application/widgets.dart';
+import '../../../rappels/presentation/widgets/rappels_section_header.dart';
 import '../../domain/entities/loyalty_pending_client_row.dart';
 
 part 'reward_redemption_section.part.dart';

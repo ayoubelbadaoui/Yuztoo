@@ -15,8 +15,9 @@ import 'package:flutter_yuztoo/feature/auth/core/application/providers.dart'
     as auth_core;
 import 'package:flutter_yuztoo/feature/auth/core/infrastructure/auth_repository_provider.dart';
 import 'package:flutter_yuztoo/feature/auth/core/infrastructure/user_repository_provider.dart';
-import 'package:flutter_yuztoo/feature/auth/signup/application/screens.dart';
-import 'package:flutter_yuztoo/feature/auth/signup/application/widgets.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/presentation/signup_screen.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/presentation/otp_screen.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/presentation/widgets/signup_form_fields.dart';
 import 'package:flutter_yuztoo/types.dart';
 import 'package:flutter_yuztoo/core/domain/core/either.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';

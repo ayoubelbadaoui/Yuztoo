@@ -16,7 +16,8 @@ import '../../../promotions/domain/entities/promotion.dart';
 import '../../../storefront/application/news_photo_engagement_providers.dart';
 import '../../../storefront/domain/entities/news_photo_engagement.dart';
 import '../../../storefront/domain/entities/business_hours.dart';
-import '../../../storefront/application/widgets.dart';
+import '../../../storefront/presentation/widgets/storefront_colors.dart';
+import '../../../storefront/presentation/widgets/news_section.dart';
 import '../../application/providers.dart';
 
 import 'store_profile_status.dart';

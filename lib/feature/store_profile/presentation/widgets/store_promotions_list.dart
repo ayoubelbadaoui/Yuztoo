@@ -16,7 +16,7 @@ import '../../../promotions/application/providers.dart'
         togglePromotionLikeProvider;
 import '../../../promotions/domain/entities/promotion.dart';
 import '../../../promotions/domain/entities/promotion_engagement.dart';
-import '../../../storefront/application/widgets.dart';
+import '../../../storefront/presentation/widgets/storefront_colors.dart';
 
 /// Promotions list shown in the Accueil tab.
 class StorePromotionsList extends ConsumerStatefulWidget {

@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/shared/widgets/adaptive_image.dart';
 import '../../../promotions/domain/entities/promotion.dart';
-import '../../../storefront/application/widgets.dart';
+import '../../../storefront/presentation/widgets/storefront_colors.dart';
 
 /// Opens the read-only promotion detail sheet. Recording the view is the
 /// caller's job (the page does it before calling).

@@ -14,7 +14,7 @@ import '../../merchant/application/providers.dart' as merchant_providers;
 import '../../promotions/application/providers.dart'
     show recordPromoViewsProvider;
 import '../../promotions/domain/entities/promotion.dart';
-import '../../storefront/application/widgets.dart';
+import '../../storefront/presentation/widgets/storefront_colors.dart';
 import '../application/providers.dart';
 import '../application/store_profile_actions.dart';
 import '../application/store_safety_actions.dart';

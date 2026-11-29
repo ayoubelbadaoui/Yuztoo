@@ -4,7 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../storefront/application/widgets.dart';
+import '../../../storefront/presentation/widgets/storefront_colors.dart';
+
+
 
 /// Full-screen coachmark that dims the storefront and spotlights the real
 /// "Suivre ce commerce" CTA. Shown by the scan / NFC funnel for logged-in

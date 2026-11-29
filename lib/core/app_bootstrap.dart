@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../feature/auth/core/application/providers.dart';
-import '../feature/loading/application/screens.dart';
+import '../feature/loading/presentation/loading_screen.dart' show LoadingScreen;
 import 'debug/debug_auto_login.dart';
 import 'infrastructure/firebase_providers.dart';
 

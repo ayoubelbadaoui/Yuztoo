@@ -33,7 +33,7 @@ import 'core/navigation/onboarding_link_policy.dart';
 import 'core/shared/widgets/keyboard_dismiss_on_tap.dart';
 import 'feature/client_home/application/providers.dart';
 import 'feature/auth/login/application/providers.dart' as login_providers;
-import 'feature/auth/signup/application/screens.dart';
+import 'feature/auth/signup/presentation/signup_screen.dart';
 import 'feature/auth/signup/application/providers.dart' as signup_providers;
 import 'feature/auth/signup/application/state/oauth_signup_state.dart';
 import 'feature/store_profile/application/providers.dart'
@@ -45,7 +45,7 @@ import 'feature/merchant_onboarding/application/providers.dart'
 import 'feature/merchant_onboarding/presentation/widgets/subcategory/merchant_subcategory_catalog.dart';
 import 'feature/storefront/application/providers.dart' as storefront_providers;
 import 'feature/storefront/application/profile_edit_state.dart';
-import 'feature/organization/application/screens.dart';
+import 'feature/organization/application/multi_store_feature.dart';
 import 'feature/merchant/application/providers.dart' as merchant_providers;
 import 'feature/client_notification/application/providers.dart'
     as client_notification_providers;

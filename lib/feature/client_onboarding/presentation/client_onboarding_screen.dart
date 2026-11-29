@@ -27,7 +27,6 @@ import '../../profile/application/providers.dart'
     show refreshUserProfileCacheWidget;
 import '../../auth/core/application/state/auth_state.dart';
 import '../../auth/core/infrastructure/user_repository_provider.dart';
-import '../../merchant_onboarding/application/widgets.dart';
 import '../../merchant_onboarding/presentation/widgets/merchant_onboarding_colors.dart';
 import '../../storage/application/providers.dart' as storage_providers;
 import '../application/client_onboarding_draft.dart';
