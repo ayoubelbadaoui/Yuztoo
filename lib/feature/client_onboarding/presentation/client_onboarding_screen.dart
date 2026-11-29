@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/domain/entities/french_commune.dart';
+import '../../../core/presentation/keep_visible_above_keyboard.dart';
 import '../../../core/presentation/responsive_scroll_body.dart';
 import '../../../core/shared/constants/merchant_colors.dart';
 import '../../../core/shared/widgets/cupertino_dob_picker.dart';
@@ -502,6 +503,7 @@ class _ClientOnboardingScreenState
                           switchInCurve: Curves.easeOut,
                           switchOutCurve: Curves.easeIn,
                           layoutBuilder: stepSwitcherLayout,
+                          transitionBuilder: stepSwitcherTransition,
                           child: KeyedSubtree(
                             key: ValueKey<int>(_currentStep),
                             child: _buildCurrentStep(),

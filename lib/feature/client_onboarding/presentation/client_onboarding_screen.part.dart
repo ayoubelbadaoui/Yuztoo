@@ -208,10 +208,14 @@ extension _ClientOnboardingScreenUi on _ClientOnboardingScreenState {
             },
           ),
           const SizedBox(height: 32),
-          _buildGoldButton(
-            label: 'Suivant',
-            enabled: _canProceedName && !_isSaving,
-            onTap: _goNext,
+          // Keyboard up on a small phone (Galaxy A17): keep « Suivant » in
+          // view instead of behind the keyboard.
+          KeepVisibleAboveKeyboard(
+            child: _buildGoldButton(
+              label: 'Suivant',
+              enabled: _canProceedName && !_isSaving,
+              onTap: _goNext,
+            ),
           ),
         ],
       ),

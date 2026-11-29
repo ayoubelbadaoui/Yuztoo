@@ -13,9 +13,9 @@ import 'package:flutter_yuztoo/core/domain/core/either.dart';
 import 'package:flutter_yuztoo/core/domain/core/result.dart';
 import 'package:flutter_yuztoo/core/domain/core/failure.dart';
 import 'package:flutter_yuztoo/core/domain/entities/french_commune.dart';
-import 'package:flutter_yuztoo/feature/auth/core/application/providers.dart';
-import 'package:flutter_yuztoo/feature/auth/core/application/state/auth_state.dart';
 import 'package:flutter_yuztoo/feature/auth/core/domain/entities/auth_user.dart';
+import 'package:flutter_yuztoo/feature/auth/core/domain/repositories/auth_repository.dart';
+import 'package:flutter_yuztoo/feature/auth/core/infrastructure/auth_repository_provider.dart';
 import 'package:flutter_yuztoo/feature/auth/core/domain/repositories/user_repository.dart';
 import 'package:flutter_yuztoo/feature/auth/core/infrastructure/user_repository_provider.dart';
 import 'package:flutter_yuztoo/feature/client_onboarding/application/client_onboarding_draft.dart';
@@ -39,6 +39,23 @@ class _SavedProfile {
   final String displayName;
   final String? city;
   final FrenchCommune? commune;
+}
+
+/// Signed-in session without Firebase: the source every auth provider
+/// (authControllerProvider, authStateProvider, …) reads from. Faking only
+/// the derived authStateProvider left the screen's completion path building
+/// the real Firebase-backed auth controller.
+class _SignedInAuthRepository implements AuthRepository {
+  @override
+  Stream<Result<AuthUser?>> watchAuthState() =>
+      Stream.value(const Right<AppFailure, AuthUser?>(_clientUser));
+
+  @override
+  Future<Result<AuthUser?>> reloadCurrentUserProfile() async =>
+      const Right<AppFailure, AuthUser?>(_clientUser);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Records completeClientProfile instead of writing to Firestore.
@@ -111,7 +128,7 @@ Future<_RecordingUserRepository> pumpClientOnboarding(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        authStateProvider.overrideWith((ref) => const Authenticated(_clientUser)),
+        authRepositoryProvider.overrideWithValue(_SignedInAuthRepository()),
         userRepositoryProvider.overrideWithValue(repo),
         clientOnboardingDraftStoreProvider
             .overrideWithValue(_MemoryClientDrafts()),
@@ -135,17 +152,37 @@ Future<void> fillNameStep(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens the city sheet, searches the real API and picks [city].
+/// Opens the city sheet, searches the real API and taps the [city] result.
+///
+/// The search field itself contains the query, and `find.text` also matches
+/// a TextField's text, so a result is looked up as a plain [Text] (rows of
+/// the sheet), never the field.
 Future<void> pickCity(WidgetTester tester, String query, String city) async {
   await tester.tap(find.text('Sélectionnez votre ville').first);
   await tester.pumpAndSettle();
-  await tester.enterText(
-      find.widgetWithText(TextField, 'Rechercher une ville...'), query);
-  final result = find.text(city);
+  final search = find.widgetWithText(TextField, 'Rechercher une ville...');
+  await tester.enterText(search, query);
+  final result =
+      find.byWidgetPredicate((w) => w is Text && w.data == city);
   await pumpUntilFound(tester, result);
   await tester.tap(result.first);
   // Sheet closes; the choice must show WITHOUT waiting for the details call.
   await tester.pump(const Duration(milliseconds: 400));
+  await pumpUntilGone(tester, search, timeout: const Duration(seconds: 2));
+}
+
+/// Pumps until [finder] is gone, or fails after [timeout].
+Future<void> pumpUntilGone(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    if (finder.evaluate().isEmpty) return;
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  fail('Still shown after ${timeout.inSeconds}s: $finder');
 }
 
 void main() {
