@@ -106,7 +106,11 @@ void main() {
   });
 
   group('hard rules', () {
-    // W10-A1..A3 land with their fixes.
+    test('W10-A1 core depends on features only through declared wiring', () {
+      expect(coreToFeature(g), isEmpty);
+    });
+
+    // W10-A2, A3 land with their fixes.
   });
 
   test('ratcheted rules: exact inherited baseline', () {

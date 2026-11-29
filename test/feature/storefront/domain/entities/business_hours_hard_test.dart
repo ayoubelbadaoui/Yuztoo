@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/feature/storefront/domain/entities/business_hours.dart';
+import 'package:flutter_yuztoo/core/utils/time_string.dart';
 
 /// Hard tests for hours normalization — messy production data + edge cases.
 void main() {

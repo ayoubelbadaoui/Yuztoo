@@ -7,7 +7,7 @@ import 'package:ndef/ndef.dart' as ndef;
 import 'package:universal_platform/universal_platform.dart';
 
 import '../config/vitrine_qr_config.dart';
-import '../../feature/loyalty/application/analytics/nfc_analytics.dart';
+import 'analytics_log.dart';
 
 /// Result of an NFC read or write operation.
 sealed class NfcResult {
@@ -46,7 +46,7 @@ class NfcService {
   static bool get _isIosPlatform =>
       debugSimulateIos ?? UniversalPlatform.isIOS;
 
-  static const NfcAnalytics _analytics = NfcAnalytics();
+  static const AnalyticsLog _analytics = AnalyticsLog();
 
   /// Native channel shared with [MainActivity]. On Android, our app holds NFC
   /// foreground dispatch so a tap registers a passage instantly. That mode is
@@ -156,7 +156,7 @@ class NfcService {
     if (blocked != null) return NfcError(blocked);
 
     _analytics.logEvent(
-      NfcAnalyticsEvent.tagReadAttempt,
+      NfcTagEvent.tagReadAttempt,
       parameters: _platformParams(),
     );
     await _pauseAndroidForegroundDispatch();
@@ -173,7 +173,7 @@ class NfcService {
           iosErrorMessage: 'Badge vide.',
         );
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagReadEmpty,
+          NfcTagEvent.tagReadEmpty,
           parameters: _platformParams(),
         );
         return const NfcError(
@@ -188,7 +188,7 @@ class NfcService {
           if (merchantId != null) {
             await FlutterNfcKit.finish(iosAlertMessage: 'Tag lu !');
             _analytics.logEvent(
-              NfcAnalyticsEvent.tagReadSuccess,
+              NfcTagEvent.tagReadSuccess,
               parameters: _platformParams(),
             );
             return NfcSuccess(merchantId: merchantId);
@@ -199,7 +199,7 @@ class NfcService {
           if (merchantId != null) {
             await FlutterNfcKit.finish(iosAlertMessage: 'Tag lu !');
             _analytics.logEvent(
-              NfcAnalyticsEvent.tagReadSuccess,
+              NfcTagEvent.tagReadSuccess,
               parameters: _platformParams(),
             );
             return NfcSuccess(merchantId: merchantId);
@@ -212,7 +212,7 @@ class NfcService {
             if (merchantId != null) {
               await FlutterNfcKit.finish(iosAlertMessage: 'Tag lu !');
               _analytics.logEvent(
-                NfcAnalyticsEvent.tagReadSuccess,
+                NfcTagEvent.tagReadSuccess,
                 parameters: _platformParams(),
               );
               return NfcSuccess(merchantId: merchantId);
@@ -225,7 +225,7 @@ class NfcService {
         iosErrorMessage: 'Badge non Yuztoo.',
       );
       _analytics.logEvent(
-        NfcAnalyticsEvent.tagReadInvalid,
+        NfcTagEvent.tagReadInvalid,
         parameters: _platformParams(),
       );
       return const NfcError(
@@ -240,7 +240,7 @@ class NfcService {
           msg.contains('SessionCanceled') ||
           msg.contains('UserCanceled')) {
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagReadCancelled,
+          NfcTagEvent.tagReadCancelled,
           parameters: _platformParams(),
         );
         return const NfcError('Lecture annulée.');
@@ -248,7 +248,7 @@ class NfcService {
       final mapped = _mapNfcPlatformError(msg);
       if (mapped != null) {
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagReadError,
+          NfcTagEvent.tagReadError,
           parameters: <String, Object?>{
             ..._platformParams(),
             'reason': msg,
@@ -257,7 +257,7 @@ class NfcService {
         return mapped;
       }
       _analytics.logEvent(
-        NfcAnalyticsEvent.tagReadError,
+        NfcTagEvent.tagReadError,
         parameters: <String, Object?>{
           ..._platformParams(),
           'reason': msg,
@@ -287,7 +287,7 @@ class NfcService {
     }
 
     _analytics.logEvent(
-      NfcAnalyticsEvent.tagWriteAttempt,
+      NfcTagEvent.tagWriteAttempt,
       parameters: <String, Object?>{
         ..._platformParams(),
         'merchant_id': id,
@@ -306,7 +306,7 @@ class NfcService {
           iosErrorMessage: 'Badge non NDEF.',
         );
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagWriteRejectedNotNdef,
+          NfcTagEvent.tagWriteRejectedNotNdef,
           parameters: _platformParams(),
         );
         return const NfcError(
@@ -320,7 +320,7 @@ class NfcService {
           iosErrorMessage: 'Badge en lecture seule.',
         );
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagWriteRejectedReadOnly,
+          NfcTagEvent.tagWriteRejectedReadOnly,
           parameters: _platformParams(),
         );
         return const NfcError(
@@ -336,7 +336,7 @@ class NfcService {
           iosErrorMessage: 'Capacité du badge insuffisante.',
         );
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagWriteRejectedCapacity,
+          NfcTagEvent.tagWriteRejectedCapacity,
           parameters: <String, Object?>{
             ..._platformParams(),
             'capacity': capacity,
@@ -353,7 +353,7 @@ class NfcService {
 
       await FlutterNfcKit.finish(iosAlertMessage: 'Badge programmé !');
       _analytics.logEvent(
-        NfcAnalyticsEvent.tagWriteSuccess,
+        NfcTagEvent.tagWriteSuccess,
         parameters: <String, Object?>{
           ..._platformParams(),
           'merchant_id': id,
@@ -369,14 +369,14 @@ class NfcService {
           msg.contains('SessionCanceled') ||
           msg.contains('UserCanceled')) {
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagWriteCancelled,
+          NfcTagEvent.tagWriteCancelled,
           parameters: _platformParams(),
         );
         return const NfcError('Programmation annulée.');
       }
       if (msg.contains('readonly') || msg.contains('Readonly')) {
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagWriteRejectedReadOnly,
+          NfcTagEvent.tagWriteRejectedReadOnly,
           parameters: _platformParams(),
         );
         return const NfcError(
@@ -386,7 +386,7 @@ class NfcService {
       final mapped = _mapNfcPlatformError(msg);
       if (mapped != null) {
         _analytics.logEvent(
-          NfcAnalyticsEvent.tagWriteError,
+          NfcTagEvent.tagWriteError,
           parameters: <String, Object?>{
             ..._platformParams(),
             'reason': msg,
@@ -395,7 +395,7 @@ class NfcService {
         return mapped;
       }
       _analytics.logEvent(
-        NfcAnalyticsEvent.tagWriteError,
+        NfcTagEvent.tagWriteError,
         parameters: <String, Object?>{
           ..._platformParams(),
           'reason': msg,
@@ -406,4 +406,26 @@ class NfcService {
       await _resumeAndroidForegroundDispatch();
     }
   }
+}
+
+/// NFC tag read / write funnel events. Names are stable snake_case (picked
+/// up verbatim by log exports): **do not rename without a migration plan.**
+abstract final class NfcTagEvent {
+  static const String tagReadAttempt = 'nfc_tag_read_attempt';
+  static const String tagReadSuccess = 'nfc_tag_read_success';
+  static const String tagReadEmpty = 'nfc_tag_read_empty';
+  static const String tagReadInvalid = 'nfc_tag_read_invalid';
+  static const String tagReadCancelled = 'nfc_tag_read_cancelled';
+  static const String tagReadError = 'nfc_tag_read_error';
+
+  static const String tagWriteAttempt = 'nfc_tag_write_attempt';
+  static const String tagWriteSuccess = 'nfc_tag_write_success';
+  static const String tagWriteRejectedNotNdef =
+      'nfc_tag_write_rejected_not_ndef';
+  static const String tagWriteRejectedReadOnly =
+      'nfc_tag_write_rejected_read_only';
+  static const String tagWriteRejectedCapacity =
+      'nfc_tag_write_rejected_capacity';
+  static const String tagWriteCancelled = 'nfc_tag_write_cancelled';
+  static const String tagWriteError = 'nfc_tag_write_error';
 }

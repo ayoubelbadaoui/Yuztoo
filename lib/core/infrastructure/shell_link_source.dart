@@ -1,5 +1,6 @@
 // Platform sources of shell intents: App Links / QR, Android NFC taps and
-// FCM (foreground, opened-app, initial message) + in-app banner taps.
+// FCM (foreground, opened-app, initial message) + in-app banner taps
+// (banner stream and presenter injected by the shell).
 //
 // SDK types stop here: the shell consumes typed [ShellIntent]s and
 // [ShellPush]es. One subscription per source; [dispose] cancels them and
@@ -11,7 +12,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../../feature/client_notification/infrastructure/notification_service.dart';
 import '../config/vitrine_qr_config.dart';
 import 'logger_service.dart';
 
@@ -125,7 +125,13 @@ final class InboxPush extends ShellPush {
 }
 
 class ShellLinkSource {
-  ShellLinkSource({AppLinks? appLinks}) : _appLinks = appLinks ?? AppLinks();
+  ShellLinkSource({
+    AppLinks? appLinks,
+    required Stream<Map<String, dynamic>?> bannerTaps,
+    required Future<void> Function(RemoteMessage message) showForegroundBanner,
+  })  : _appLinks = appLinks ?? AppLinks(),
+        _bannerTaps = bannerTaps,
+        _showForegroundBanner = showForegroundBanner;
 
   /// Android-only channel that delivers NFC tag taps captured natively by
   /// MainActivity (NDEF_DISCOVERED: no browser / no redirect prompt).
@@ -137,6 +143,12 @@ class ShellLinkSource {
   static ShellLinkSource? _nfcOwner;
 
   final AppLinks _appLinks;
+
+  /// Taps on the in-app notification banner (payload data).
+  final Stream<Map<String, dynamic>?> _bannerTaps;
+
+  /// Shows the in-app banner for a foreground push.
+  final Future<void> Function(RemoteMessage message) _showForegroundBanner;
   // Sync: intents reach the shell in the platform callback, in order.
   final _intents = StreamController<ShellIntent>.broadcast(sync: true);
   final _subs = <StreamSubscription<Object?>>[];
@@ -156,11 +168,11 @@ class ShellLinkSource {
       (message) {
         debugPrint('[FCM] foreground message: ${message.notification?.title}');
         _emit(ForegroundPushIntent(ShellPush.decode(message.data)));
-        unawaited(NotificationService.instance.showFromRemoteMessage(message));
+        unawaited(_showForegroundBanner(message));
       },
       onError: _logError('FCM foreground stream error'),
     ));
-    _subs.add(NotificationService.instance.onNotificationTap.listen(
+    _subs.add(_bannerTaps.listen(
       (data) => _emit(PushTapIntent(ShellPush.decode(data))),
       onError: _logError('In-app notification tap stream error'),
     ));

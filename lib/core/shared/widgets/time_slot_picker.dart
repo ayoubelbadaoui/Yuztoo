@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../feature/storefront/domain/entities/business_hours.dart'
-    show normalizeTimeString;
-import '../../../feature/storefront/presentation/widgets/storefront_colors.dart';
+import '../../utils/time_string.dart';
+import '../constants/merchant_colors.dart';
 import 'cupertino_picker_sheet.dart';
+
+/// Picker accents: brand gold and slate-500 secondary text (same values as
+/// the storefront palette, which the picker used to import).
+const Color _gold = MerchantColors.goldLight;
+const Color _mutedText = Color(0xFF64748B);
 
 /// A row with two tappable chips: [Start ▾] → [End ▾].
 /// Tapping either opens a bottom sheet of predefined time choices.
@@ -41,14 +45,15 @@ class TimeSlotPicker extends StatelessWidget {
           label: startTime,
           prefix: 'Début',
           enabled: enabled,
-          onTap: () => _pickTime(context, current: startTime, onPicked: onStartChanged),
+          onTap: () =>
+              _pickTime(context, current: startTime, onPicked: onStartChanged),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
             '→',
             style: GoogleFonts.outfit(
-              color: StorefrontColors.textSecondary,
+              color: _mutedText,
               fontSize: 16,
             ),
           ),
@@ -57,7 +62,8 @@ class TimeSlotPicker extends StatelessWidget {
           label: endTime,
           prefix: 'Fin',
           enabled: enabled,
-          onTap: () => _pickTime(context, current: endTime, onPicked: onEndChanged),
+          onTap: () =>
+              _pickTime(context, current: endTime, onPicked: onEndChanged),
         ),
       ],
     );
@@ -123,10 +129,10 @@ class _TimeChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: StorefrontColors.primaryGold.withValues(alpha: 0.1),
+          color: _gold.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: StorefrontColors.primaryGold.withValues(alpha: 0.25),
+            color: _gold.withValues(alpha: 0.25),
             width: 1,
           ),
         ),
@@ -141,7 +147,7 @@ class _TimeChip extends StatelessWidget {
                   prefix,
                   style: GoogleFonts.outfit(
                     fontSize: 10,
-                    color: StorefrontColors.textSecondary,
+                    color: _mutedText,
                     letterSpacing: 0.3,
                   ),
                 ),
@@ -150,7 +156,7 @@ class _TimeChip extends StatelessWidget {
                   style: GoogleFonts.outfit(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: StorefrontColors.primaryGold,
+                    color: _gold,
                   ),
                 ),
               ],
@@ -158,7 +164,7 @@ class _TimeChip extends StatelessWidget {
             const SizedBox(width: 4),
             const Icon(
               Icons.keyboard_arrow_down_rounded,
-              color: StorefrontColors.textSecondary,
+              color: _mutedText,
               size: 16,
             ),
           ],

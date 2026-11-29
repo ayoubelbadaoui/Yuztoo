@@ -1424,7 +1424,6 @@ cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/cor
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/domain/repositories/session_role_store.dart
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/infrastructure/auth_repository_provider.dart
 cross-feature feature/yuztoo_news/application/providers.dart -> feature/auth/core/infrastructure/role_cache_service.dart
-infrastructure-to-outer core/infrastructure/nfc_service.dart -> feature/loyalty/application/analytics/nfc_analytics.dart
 infrastructure-to-outer feature/auth/core/infrastructure/firebase_user_repository.dart -> feature/auth/core/application/client_profile_readiness_logic.dart
 infrastructure-to-outer feature/auth/core/infrastructure/firebase_user_repository.dart -> feature/auth/core/application/user_profile_completeness.dart
 infrastructure-to-outer feature/client_onboarding/infrastructure/shared_prefs_client_onboarding_draft_store.dart -> feature/client_onboarding/application/client_onboarding_draft.dart

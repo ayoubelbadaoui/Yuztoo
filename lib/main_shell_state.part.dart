@@ -51,7 +51,10 @@ class _RootShellState extends ConsumerState<_RootShell>
   void _backFromSignup() => setState(() => _authScreen = _signupReturnScreen);
 
   /// App Links / QR, Android NFC taps and FCM, as typed intents.
-  final ShellLinkSource _links = ShellLinkSource();
+  final ShellLinkSource _links = ShellLinkSource(
+    bannerTaps: NotificationService.instance.onNotificationTap,
+    showForegroundBanner: NotificationService.instance.showFromRemoteMessage,
+  );
   StreamSubscription<ShellIntent>? _intentSub;
   StreamSubscription<BleClientDetection>? _bleDetectionSub;
   ProviderSubscription<AsyncValue<List<ActiveValidationRequest>>>?

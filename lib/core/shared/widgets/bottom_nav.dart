@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../types.dart';
 import '../../../core/shared/constants/merchant_colors.dart';
-import '../../../feature/storefront/application/widgets.dart';
 import '../../../l10n/app_localizations.dart';
 
 class YBottomNav extends StatelessWidget {
@@ -146,12 +145,12 @@ class _MerchantNavItemState extends State<_MerchantNavItem> {
                       width: widget.isActive ? 40 : 0,
                       height: widget.isActive ? 40 : 0,
                       decoration: BoxDecoration(
-                        color: StorefrontColors.primaryGold,
+                        color: MerchantColors.goldLight,
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: widget.isActive
                             ? [
                                 BoxShadow(
-                                  color: StorefrontColors.primaryGold
+                                  color: MerchantColors.goldLight
                                       .withValues(alpha: 0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
@@ -164,8 +163,8 @@ class _MerchantNavItemState extends State<_MerchantNavItem> {
                     Icon(
                       widget.icon,
                       color: widget.isActive
-                          ? StorefrontColors.navyDark
-                          : StorefrontColors.primaryGold,
+                          ? MerchantColors.darkOverlay
+                          : MerchantColors.goldLight,
                       size: 24,
                     ),
                     // Badge
@@ -203,7 +202,7 @@ class _MerchantNavItemState extends State<_MerchantNavItem> {
                   fontSize: 8,
                   fontWeight:
                       widget.isActive ? FontWeight.w700 : FontWeight.w500,
-                  color: StorefrontColors.primaryGold.withValues(
+                  color: MerchantColors.goldLight.withValues(
                     alpha: widget.isActive ? 1.0 : 0.7,
                   ),
                   letterSpacing: 0.1,
