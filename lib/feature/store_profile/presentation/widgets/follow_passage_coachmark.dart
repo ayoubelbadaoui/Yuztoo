@@ -1,12 +1,18 @@
-part of 'store_profile_screen.dart';
+// Follow coachmark spotlighting the real « Suivre » CTA after a scan (W08 step 5).
+// The page owns the OverlayEntry; the animation lives in this widget's State.
+
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../../storefront/application/widgets.dart';
 
 /// Full-screen coachmark that dims the storefront and spotlights the real
 /// "Suivre ce commerce" CTA. Shown by the scan / NFC funnel for logged-in
 /// non-followers so they understand that following is what registers the
 /// passage. Tapping the spotlit button (or the card hint) follows and chains
 /// straight into the fidélité flow — no second scan.
-class _FollowPassageCoachmark extends StatefulWidget {
-  const _FollowPassageCoachmark({
+class FollowPassageCoachmark extends StatefulWidget {
+  const FollowPassageCoachmark({
     required this.targetRect,
     required this.title,
     required this.message,
@@ -28,11 +34,11 @@ class _FollowPassageCoachmark extends StatefulWidget {
   final VoidCallback onDismiss;
 
   @override
-  State<_FollowPassageCoachmark> createState() =>
-      _FollowPassageCoachmarkState();
+  State<FollowPassageCoachmark> createState() =>
+      _FollowPassageCoachmarkWidgetState();
 }
 
-class _FollowPassageCoachmarkState extends State<_FollowPassageCoachmark>
+class _FollowPassageCoachmarkWidgetState extends State<FollowPassageCoachmark>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse;
 

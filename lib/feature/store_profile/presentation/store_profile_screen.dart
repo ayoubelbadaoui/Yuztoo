@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/application/precache_network_images.dart';
 import '../../../core/debug/nfc_debug_flags.dart';
-import '../../../core/shared/widgets/adaptive_image.dart';
 import '../../auth/core/application/providers.dart' show authStateProvider;
 import '../../auth/core/application/state/auth_state.dart' show Authenticated;
 import '../../merchant/domain/entities/merchant.dart';
@@ -28,8 +27,10 @@ import 'widgets/store_profile_launchers.dart';
 import 'widgets/store_profile_tabs.dart';
 import 'widgets/store_mute_bell_button.dart';
 import 'widgets/store_safety_sheet.dart';
+import 'widgets/follow_passage_coachmark.dart';
+import 'widgets/store_profile_sheets.dart';
+import 'widgets/store_promotion_detail.dart';
 part 'store_profile_screen.part.dart';
-part 'store_profile_follow_coachmark.part.dart';
 
 // ── Skeleton loading screen ────────────────────────────────────────────────────
 

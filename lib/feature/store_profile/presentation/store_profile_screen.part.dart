@@ -4,130 +4,6 @@ part of 'store_profile_screen.dart';
 // Helper widgets (stateless, used by both state and skeleton)
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _WelcomeGiftSheet extends StatelessWidget {
-  const _WelcomeGiftSheet({
-    required this.merchantName,
-    required this.welcomeGift,
-    this.subtitle,
-  });
-
-  final String merchantName;
-  final String welcomeGift;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                color: StorefrontColors.textSecondary.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const Text(
-              '🎉',
-              style: TextStyle(fontSize: 48),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Bienvenue chez $merchantName !',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: StorefrontColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle ??
-                  'C\'est votre première visite. Le commerçant vous offre :',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                fontSize: 14,
-                color: StorefrontColors.textSecondary,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFF9A825), Color(0xFFE65100)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(
-                welcomeGift,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  height: 1.4,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Montrez cette page au commerçant pour en bénéficier.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                fontSize: 12,
-                color: StorefrontColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: StorefrontColors.primaryGold,
-                  foregroundColor: StorefrontColors.navyDark,
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(
-                  'Merci !',
-                  style: GoogleFonts.outfit(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Main UI extension
-// ─────────────────────────────────────────────────────────────────────────────
-
 extension _StoreProfileScreenUi on _StoreProfileScreenState {
   Widget _buildContent(
     BuildContext context,
@@ -1106,7 +982,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
 
       _removeFollowCoachmark();
       final entry = OverlayEntry(
-        builder: (_) => _FollowPassageCoachmark(
+        builder: (_) => FollowPassageCoachmark(
           targetRect: target,
           resolveTargetRect: () {
             final ctx = _followCtaKey.currentContext;
@@ -1370,7 +1246,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _WelcomeGiftSheet(
+      builder: (_) => StoreWelcomeGiftSheet(
         merchantName: merchantName,
         welcomeGift: welcomeGift,
         subtitle: 'Merci de nous suivre ! Le commerçant vous offre :',
@@ -1585,7 +1461,6 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
     });
   }
 
-  // ── Promo detail modal ──────────────────────────────────────────────────────
   void _showPromoDetail(BuildContext context, Promotion promo) {
     // Record a view when the client actually opens a promotion detail.
     // Best-effort: uses the same FieldValue.increment(1) batch under the hood.
@@ -1593,183 +1468,7 @@ extension _StoreProfileScreenUi on _StoreProfileScreenState {
       merchantId: promo.merchantId,
       promotionIds: [promo.id],
     );
-
-    String fmt(DateTime d) =>
-        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => Container(
-        margin: const EdgeInsets.only(top: 80),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Handle
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0D8CC),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-
-              // Promo image (if available)
-              if (promo.imageUrl != null && promo.imageUrl!.isNotEmpty)
-                ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(20),
-                    topRight: Radius.circular(20),
-                  ),
-                  child: AdaptiveImage(
-                    image: NetworkImage(promo.imageUrl!),
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-                    backgroundColor: StorefrontColors.creamLight,
-                    errorBuilder: (_, __, ___) => const SizedBox(height: 8),
-                  ),
-                )
-              else
-                const SizedBox(height: 8),
-
-              const SizedBox(height: 16),
-
-              // Icon + title
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: StorefrontColors.primaryGold
-                            .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.local_offer_rounded,
-                        color: StorefrontColors.primaryGold,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            promo.title,
-                            style: GoogleFonts.outfit(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: StorefrontColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            promo.subtitle,
-                            style: GoogleFonts.outfit(
-                              fontSize: 13,
-                              color: StorefrontColors.textSecondary,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1, color: StorefrontColors.creamLight),
-              const SizedBox(height: 14),
-
-              // Validity dates
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today_outlined,
-                        size: 14, color: StorefrontColors.primaryGold),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Du ${fmt(promo.dateFrom)} au ${fmt(promo.dateTo)}',
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: StorefrontColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // View count
-              if (promo.viewCount > 0) ...[
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    children: [
-                      Icon(Icons.visibility_outlined,
-                          size: 14,
-                          color: StorefrontColors.primaryGold
-                              .withValues(alpha: 0.7)),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${promo.viewCount} vue${promo.viewCount > 1 ? 's' : ''}',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          color: StorefrontColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 22),
-              // Close CTA
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                    24, 0, 24, MediaQuery.of(context).padding.bottom + 20),
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: StorefrontColors.navyDark,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child: Text(
-                        'Fermer',
-                        style: GoogleFonts.outfit(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    showStorePromotionDetail(context, promo);
   }
 }
 
