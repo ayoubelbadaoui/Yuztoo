@@ -83,7 +83,10 @@ final pendingVitrineScanIntentProvider =
     StateProvider<VitrineScanIntent>((ref) => VitrineScanIntent.none);
 
 /// Merchant + promotions loaded in parallel for one spinner and aligned paint.
-typedef StoreProfilePageData = ({Merchant? merchant, List<Promotion> promotions});
+typedef StoreProfilePageData = ({
+  Merchant? merchant,
+  List<Promotion> promotions
+});
 
 final storeProfilePageDataProvider =
     FutureProvider<StoreProfilePageData>((ref) async {
