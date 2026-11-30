@@ -34,10 +34,17 @@ class _ClientViewState extends State<ClientView>
   @override
   void initState() {
     super.initState();
+    // Three pulses as an entrance effect, then rest at full size: an endless
+    // repeat redrew the welcome screen ~87 times per second while idle.
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
+    );
+    _pulseController
+        .repeat(reverse: true, count: 6)
+        .whenCompleteOrCancel(() {
+      if (mounted) _pulseController.value = 1.0;
+    });
     _pulseAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
