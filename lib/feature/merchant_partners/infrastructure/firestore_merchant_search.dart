@@ -4,9 +4,8 @@ import '../../../core/infrastructure/firestore_field_readers.dart';
 import '../../../core/utils/text_search.dart';
 import '../domain/merchant_search.dart';
 
-/// [MerchantSearch] over `merchants` (first [merchantSearchCandidateCap]
-/// documents, default document-id order — unchanged from the former inline
-/// query). Field decoding is tolerant: a wrongly typed field reads as missing
+/// [MerchantSearch] over active `merchants` (first
+/// [merchantSearchCandidateCap] documents, default document-id order). Field decoding is tolerant: a wrongly typed field reads as missing
 /// instead of failing the whole search.
 class FirestoreMerchantSearch implements MerchantSearch {
   FirestoreMerchantSearch(this._firestore);
@@ -40,8 +39,11 @@ class FirestoreMerchantSearch implements MerchantSearch {
   }) async {
     // Same early exit as before: no Firestore read for an empty query.
     if (normalizeForSearch(query).isEmpty) return const [];
+    // Only stores clients can see: an « inactive » store is never shown, so
+    // recommending it as a partner shows nothing (and it filled the cap).
     final snap = await _firestore
         .collection('merchants')
+        .where('status', isEqualTo: 'active')
         .limit(merchantSearchCandidateCap)
         .get();
     return rankMerchantSearchCandidates(

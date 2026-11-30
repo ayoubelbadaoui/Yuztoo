@@ -44,7 +44,7 @@ const queries = <(String, String?)>[
 Future<FakeFirebaseFirestore> _seeded() async {
   final db = FakeFirebaseFirestore();
   for (final (id, data) in fixtures) {
-    await db.collection('merchants').doc(id).set(data);
+    await db.collection('merchants').doc(id).set({...data, 'status': 'active'});
   }
   return db;
 }
@@ -83,13 +83,13 @@ void main() {
       Future<List<String>> run({required bool matchFirst}) async {
         final db = FakeFirebaseFirestore();
         if (matchFirst) {
-          await db.collection('merchants').doc('m').set({'name': 'Boulangerie'});
+          await db.collection('merchants').doc('m').set({'status': 'active', 'name': 'Boulangerie'});
         }
         for (var i = 0; i < 200; i++) {
-          await db.collection('merchants').doc('a$i').set({'name': 'Zen $i'});
+          await db.collection('merchants').doc('a$i').set({'status': 'active', 'name': 'Zen $i'});
         }
         if (!matchFirst) {
-          await db.collection('merchants').doc('m').set({'name': 'Boulangerie'});
+          await db.collection('merchants').doc('m').set({'status': 'active', 'name': 'Boulangerie'});
         }
         final hits = await FirestoreMerchantSearch(db).search('boulangerie');
         return hits.map((h) => h.id).toList();
@@ -103,11 +103,11 @@ void main() {
       final db = FakeFirebaseFirestore();
       for (var i = 0; i < 25; i++) {
         await db.collection('merchants').doc('c$i')
-            .set({'name': 'Boulangerie $i', 'merchant_type': 'b2c'});
+            .set({'status': 'active', 'name': 'Boulangerie $i', 'merchant_type': 'b2c'});
       }
       for (var i = 0; i < 3; i++) {
         await db.collection('merchants').doc('p$i')
-            .set({'name': 'Boulangerie pro $i', 'merchant_type': 'b2b'});
+            .set({'status': 'active', 'name': 'Boulangerie pro $i', 'merchant_type': 'b2b'});
       }
       final all = await FirestoreMerchantSearch(db).search('boulangerie');
       expect(all, hasLength(20));
@@ -120,6 +120,7 @@ void main() {
         () async {
       final db = FakeFirebaseFirestore();
       await db.collection('merchants').doc('x').set({
+        'status': 'active',
         'name': 42,
         'categories': 'not-a-list',
         'category_id': 'bouche_boulangerie',
@@ -127,6 +128,18 @@ void main() {
       });
       final hits = await FirestoreMerchantSearch(db).search('boulangerie');
       expect(hits.map(_row), ['x|||null|b2c|bouche_boulangerie']);
+    });
+
+    test('PART-1 only active (visible) stores are partner candidates', () async {
+      // Prod 2026-11-30: 22 of 69 stores are « inactive » (never shown to
+      // clients) and were offered as partners.
+      final db = FakeFirebaseFirestore();
+      await db.collection('merchants').doc('on')
+          .set({'status': 'active', 'name': 'Boulangerie en ligne'});
+      await db.collection('merchants').doc('off')
+          .set({'status': 'inactive', 'name': 'Boulangerie hors ligne'});
+      final hits = await FirestoreMerchantSearch(db).search('boulangerie');
+      expect(hits.map((h) => h.id), ['on']);
     });
 
     test('W06-C6b empty / punctuation-only query returns nothing', () async {
