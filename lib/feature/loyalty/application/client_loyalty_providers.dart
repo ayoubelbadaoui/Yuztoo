@@ -278,13 +278,14 @@ final clientLoyaltyFeedProvider =
   StreamSubscription<List<String>>? followedSub;
   var hasEmitted = false;
 
-  // Keep the last good carnet on errors; only unblock the first load so the
-  // screen never spins forever on a dead connection.
+  // Keep the last good carnet on errors. On the first load, publish the
+  // error (not an empty list): the screen then stops spinning AND says
+  // « Impossible de charger votre fidélité… » instead of « no card ».
   void onFeedError(Object error, StackTrace stack) {
     LoggerService.logError('clientLoyaltyFeed', error: error, stackTrace: stack);
     if (!hasEmitted && !controller.isClosed) {
       hasEmitted = true;
-      controller.add(const <ClientLoyaltyEntry>[]);
+      controller.addError(error, stack);
     }
   }
 
@@ -363,7 +364,7 @@ final clientLoyaltyFeedProvider =
       final followedMerchants = filteredIds.isEmpty
           ? <Merchant>[]
           : (await merchantRepo.getMerchantsByIds(filteredIds))
-              .fold((_) => <Merchant>[], (list) => list);
+              .fold<List<Merchant>>((failure) => throw failure, (list) => list);
       await bindProgressStreams(
         excludeMerchantId: ownMerchantId,
         followedMerchants: followedMerchants,
