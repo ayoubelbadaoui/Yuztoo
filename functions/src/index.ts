@@ -27,6 +27,14 @@ import {
   NOTIFICATION_QUOTA_WINDOW_MS,
 } from "./notification_quota_core";
 import { merchantCityKeys, sameKeys } from "./merchant_city_keys_core";
+import {
+  manualSegmentOf,
+  SegmentsUnavailableError,
+  segmentFor,
+  segmentFromLoyaltyRow,
+  SegmentThresholds,
+  thresholdsFromGratificationConfig,
+} from "./client_segment_core";
 
 admin.initializeApp();
 
@@ -542,17 +550,9 @@ async function markActiveBonRedeemed(
 // ─── Segment helpers ──────────────────────────────────────────────────────────
 
 /**
- * CANONICAL segment model — passage-based, single source of truth.
- *
- * Mirrors Flutter's `FirestoreClientLoyaltyRepository._computeSegment`
- * (`lib/feature/loyalty/infrastructure/firestore_client_loyalty_repository.dart`):
- *   - daysSinceLastVisit > 60  → 'inactif'
- *   - validatedPassages >= 10  → 'vip'
- *   - validatedPassages >= 3   → 'habitue'
- *   - otherwise                → 'nouveau'
- *
- * A client with NO loyalty_clients doc defaults to 'nouveau' (new follower,
- * no visits yet). 'abonne' is retired from notification targeting.
+ * Passage-based segment with the DEFAULT thresholds (3 / 10 / 60 days).
+ * Targeted sends use the shop's own thresholds ([loadSegmentThresholds]);
+ * this stays for the segment-change trigger and its unit tests.
  *
  * Exported for unit testing; intentionally pure (no Firebase calls).
  */
@@ -560,10 +560,7 @@ export function computeSegment(
   validatedPassages: number,
   daysSinceLastVisit: number
 ): string {
-  if (daysSinceLastVisit > 60) return "inactif";
-  if (validatedPassages >= 10) return "vip";
-  if (validatedPassages >= 3) return "habitue";
-  return "nouveau";
+  return segmentFor(validatedPassages, daysSinceLastVisit);
 }
 
 /** Loyalty doc snapshot → segment (for onWrite before/after). */
@@ -581,106 +578,93 @@ function computeSegmentFromLoyaltyData(
   return computeSegment(validatedPassages, daysSinceLastVisit);
 }
 
-const KNOWN_CLIENT_SEGMENTS = new Set([
-  "vip",
-  "habitue",
-  "nouveau",
-  "inactif",
-  "abonne",
-]);
+// Every CRM read below decides who may receive a TARGETED send. A failed read
+// throws [SegmentsUnavailableError]; it is never turned into "no loyalty row"
+// (everyone `nouveau`) or "no manual label" — either would widen the audience.
+// Callers exclude what they cannot classify.
 
-/**
- * Passage-based segment from `loyalty_clients` only (no manual override).
- */
-async function getClientSegmentFromLoyalty(
-  clientId: string,
-  merchantId: string
-): Promise<string> {
+async function readOrUnavailable<T>(
+  merchantId: string,
+  step: string,
+  read: () => Promise<T>
+): Promise<T> {
   try {
-    const doc = await db
-      .collection("merchants")
-      .doc(merchantId)
-      .collection("loyalty_clients")
-      .doc(clientId)
-      .get();
-    if (!doc.exists) return "nouveau";
-    const data = doc.data() ?? {};
-    const validatedPassages: number =
-      typeof data.validated_passages === "number" ? data.validated_passages : 0;
-    const updatedAt: FirebaseFirestore.Timestamp | undefined = data.updated_at;
-    const daysSinceLastVisit = updatedAt
-      ? (Date.now() - updatedAt.toDate().getTime()) / (1000 * 60 * 60 * 24)
-      : 999;
-    return computeSegment(validatedPassages, daysSinceLastVisit);
+    return await read();
   } catch (e) {
-    functions.logger.warn("getClientSegmentFromLoyalty error", {
-      clientId,
-      merchantId,
-      error: e,
-    });
-    return "nouveau";
+    throw new SegmentsUnavailableError(merchantId, step, e);
   }
 }
 
+/** The shop's segment thresholds (`gratification_config`), like the app. */
+async function loadSegmentThresholds(
+  merchantId: string
+): Promise<SegmentThresholds> {
+  const snap = await readOrUnavailable(merchantId, "gratification_config", () =>
+    db.collection("merchants").doc(merchantId).get()
+  );
+  return thresholdsFromGratificationConfig(snap.data()?.gratification_config);
+}
+
 /**
- * Effective CRM segment for ciblage: `manual_segment` on
- * `merchants/{merchantId}/clients/{clientId}` wins over loyalty auto-compute.
+ * Effective CRM segment of one client: `manual_segment` on
+ * `merchants/{merchantId}/clients/{clientId}` wins over the passage-based
+ * segment. Throws [SegmentsUnavailableError] if any read fails.
  */
 async function getClientSegment(
   clientId: string,
-  merchantId: string
+  merchantId: string,
+  thresholds?: SegmentThresholds
 ): Promise<string> {
-  try {
-    const overrideSnap = await db
-      .collection("merchants")
-      .doc(merchantId)
-      .collection("clients")
-      .doc(clientId)
-      .get();
-    const manual = overrideSnap.data()?.manual_segment;
-    if (typeof manual === "string") {
-      const trimmed = manual.trim();
-      if (trimmed.length > 0 && KNOWN_CLIENT_SEGMENTS.has(trimmed)) {
-        return trimmed;
-      }
-    }
-  } catch (e) {
-    functions.logger.warn("getClientSegment manual_segment read failed", {
-      clientId,
-      merchantId,
-      error: e,
-    });
-  }
-  return getClientSegmentFromLoyalty(clientId, merchantId);
+  const merchantRef = db.collection("merchants").doc(merchantId);
+  const manualSnap = await readOrUnavailable(merchantId, "manual_segment", () =>
+    merchantRef.collection("clients").doc(clientId).get()
+  );
+  const manual = manualSegmentOf(manualSnap.data());
+  if (manual) return manual;
+  const t = thresholds ?? (await loadSegmentThresholds(merchantId));
+  const loyaltySnap = await readOrUnavailable(merchantId, "loyalty_clients", () =>
+    merchantRef.collection("loyalty_clients").doc(clientId).get()
+  );
+  return segmentFromLoyaltyRow(
+    loyaltySnap.exists ? loyaltySnap.data() : undefined,
+    Date.now(),
+    t
+  );
 }
 
-/** Batch-load manual_segment overrides for promotion fan-out. */
-async function loadManualSegmentOverrides(
-  merchantId: string
-): Promise<Record<string, string>> {
-  const map: Record<string, string> = {};
-  try {
-    const snap = await db
-      .collection("merchants")
-      .doc(merchantId)
-      .collection("clients")
-      .get();
-    for (const doc of snap.docs) {
-      const manual = doc.data()?.manual_segment;
-      if (typeof manual === "string") {
-        const trimmed = manual.trim();
-        if (trimmed.length > 0 && KNOWN_CLIENT_SEGMENTS.has(trimmed)) {
-          map[doc.id] = trimmed;
-        }
-      }
-    }
-  } catch (e) {
-    functions.logger.warn("loadManualSegmentOverrides failed", {
-      merchantId,
-      error: e,
-    });
+/**
+ * Segment of every follower of [merchantId] in three bulk reads (thresholds,
+ * loyalty rows, manual labels). Throws [SegmentsUnavailableError] if any
+ * read fails.
+ */
+async function loadAudienceSegments(
+  merchantId: string,
+  followerIds: string[]
+): Promise<Map<string, string>> {
+  const merchantRef = db.collection("merchants").doc(merchantId);
+  const thresholds = await loadSegmentThresholds(merchantId);
+  const loyaltySnap = await readOrUnavailable(merchantId, "loyalty_clients", () =>
+    merchantRef.collection("loyalty_clients").get()
+  );
+  const manualSnap = await readOrUnavailable(merchantId, "manual_segment", () =>
+    merchantRef.collection("clients").get()
+  );
+  const rows = new Map<string, Record<string, unknown>>();
+  for (const doc of loyaltySnap.docs) rows.set(doc.id, doc.data() ?? {});
+  const manual = new Map<string, string>();
+  for (const doc of manualSnap.docs) {
+    const seg = manualSegmentOf(doc.data());
+    if (seg) manual.set(doc.id, seg);
   }
-  return map;
+  const now = Date.now();
+  const out = new Map<string, string>();
+  for (const id of followerIds) {
+    out.set(
+      id,
+      manual.get(id) ?? segmentFromLoyaltyRow(rows.get(id), now, thresholds)
+    );
+  }
+  return out;
 }
 
 /**
@@ -741,7 +725,19 @@ async function shouldSendToClient(
 
   if (audience !== "Certains clients" || rawSegments.length === 0) return true;
 
-  const clientSegment = await getClientSegment(clientId, merchantId);
+  // Targeted: a client whose segment cannot be read is NOT sent to — the
+  // failure must not count as "nouveau" (that widened the audience).
+  let clientSegment: string;
+  try {
+    clientSegment = await getClientSegment(clientId, merchantId);
+  } catch (e) {
+    functions.logger.warn("shouldSendToClient: segment unavailable — skipped", {
+      clientId,
+      merchantId,
+      error: e instanceof SegmentsUnavailableError ? e.reason : e,
+    });
+    return false;
+  }
   return autoNotificationSegmentMatches(clientSegment, rawSegments);
 }
 
@@ -1646,54 +1642,33 @@ export const onPromotionCreated = functions
     const mustFilter = clientType === "premium" && targetSegments.length > 0;
 
     if (mustFilter) {
+      // A targeted promotion reaches only clients whose segment is KNOWN.
+      // If the CRM cannot be read, nobody is notified (logged as an error):
+      // treating the failure as "no loyalty data" would make every follower
+      // `nouveau` and send a « nouveaux clients » promotion to VIPs.
+      let segments: Map<string, string>;
       try {
-        const loyaltySnap = await db
-          .collection("merchants")
-          .doc(merchantId)
-          .collection("loyalty_clients")
-          .get();
-
-        // Build segment map: clientId → segment (loyalty + manual overrides).
-        const segmentMap: Record<string, string> = {};
-        for (const doc of loyaltySnap.docs) {
-          const d = doc.data() ?? {};
-          const validated: number =
-            typeof d.validated_passages === "number" ? d.validated_passages : 0;
-          const lastPassageAt = d.last_passage_at as
-            | FirebaseFirestore.Timestamp
-            | undefined;
-          const updatedAt = d.updated_at as
-            | FirebaseFirestore.Timestamp
-            | undefined;
-          const anchor = lastPassageAt ?? updatedAt;
-          const days = anchor
-            ? (Date.now() - anchor.toDate().getTime()) / (1000 * 60 * 60 * 24)
-            : 999;
-          segmentMap[doc.id] = computeSegment(validated, days);
-        }
-        const manualOverrides = await loadManualSegmentOverrides(merchantId);
-        for (const [clientId, seg] of Object.entries(manualOverrides)) {
-          segmentMap[clientId] = seg;
-        }
-
-        targetIds = followerIds.filter((clientId) => {
-          const seg = segmentMap[clientId] ?? "nouveau";
-          return autoNotificationSegmentMatches(seg, targetSegments);
-        });
+        segments = await loadAudienceSegments(merchantId, followerIds);
       } catch (e) {
-        functions.logger.warn(
-          "onPromotionCreated: bulk segment load failed, per-client fallback",
-          { merchantId, promoId, error: e }
-        );
-        const filtered: string[] = [];
-        await processInChunks(followerIds, 16, async (clientId) => {
-          const seg = await getClientSegment(clientId, merchantId);
-          if (autoNotificationSegmentMatches(seg, targetSegments)) {
-            filtered.push(clientId);
+        functions.logger.error(
+          "onPromotionCreated: CRM segments unavailable — targeted promotion NOT sent",
+          {
+            merchantId,
+            promoId,
+            targetSegments,
+            followers: followerIds.length,
+            step: e instanceof SegmentsUnavailableError ? e.step : "unknown",
+            error: e instanceof SegmentsUnavailableError ? e.reason : e,
           }
-        });
-        targetIds = filtered;
+        );
+        return null;
       }
+      targetIds = followerIds.filter((clientId) =>
+        autoNotificationSegmentMatches(
+          segments.get(clientId) ?? "nouveau",
+          targetSegments
+        )
+      );
     }
 
     if (targetIds.length === 0) return null;
@@ -2461,21 +2436,34 @@ export const processScheduledNotifications = functions
         // Apply segment filter when audience is "Certains clients".
         let targetIds = followerIds;
         if (audience === "Certains clients" && segments.length > 0) {
-          // Hand-rolled equivalent of the Dart segment filter — pulls
-          // each loyalty doc and computes the segment via computeSegment
-          // (already exported and tested).
+          // Same segments as the app (shop thresholds, manual labels).
+          // If any target's segment cannot be read, nothing is written:
+          // the error below puts the doc back to `pending` and the next
+          // tick retries. A failure is never counted as "nouveau".
+          const thresholds = await loadSegmentThresholds(merchantId);
           const filtered: string[] = [];
+          let unclassified = 0;
           await processInChunks(targetIds, 32, async (clientId) => {
             try {
-              const seg = await getClientSegment(clientId, merchantId);
+              const seg = await getClientSegment(
+                clientId,
+                merchantId,
+                thresholds
+              );
               if (autoNotificationSegmentMatches(seg, segments)) {
                 filtered.push(clientId);
               }
             } catch {
-              // Fail-open: a single client lookup error must not
-              // exclude the merchant from delivering to others.
+              unclassified++;
             }
           });
+          if (unclassified > 0) {
+            throw new SegmentsUnavailableError(
+              merchantId,
+              "scheduled_segments",
+              `${unclassified} client(s) unclassified — retry next tick`
+            );
+          }
           targetIds = filtered;
         }
 
