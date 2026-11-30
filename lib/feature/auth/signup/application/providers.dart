@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,10 +141,68 @@ class DeleteCurrentUser {
   const DeleteCurrentUser(
     this._repository, {
     required Future<void> Function() onSignedOut,
-  }) : _onSignedOut = onSignedOut;
+    Future<void> Function()? callPurgeAccount,
+    Future<bool> Function()? refreshIdToken,
+  })  : _onSignedOut = onSignedOut,
+        _callPurgeAccount = callPurgeAccount ?? _callPurgeAccountCallable,
+        _refreshIdToken = refreshIdToken ?? _forceRefreshIdToken;
 
   final AuthRepository _repository;
   final Future<void> Function() _onSignedOut;
+  final Future<void> Function() _callPurgeAccount;
+  final Future<bool> Function() _refreshIdToken;
+
+  // Region must match the Cloud Function's deployment region. The current
+  // `functions/src/index.ts` pins europe-west1; if that ever moves, this
+  // constructor argument needs to follow.
+  //
+  // `purgeAccount` is deployed with timeoutSeconds: 540 and may recurse
+  // large Firestore trees, collection-group deletes, and Storage cleanup.
+  // The callable client default is only 60s — hitting that aborts the HTTP
+  // call while the function may still be running, then the auth-only
+  // fallback often fails (requires-recent-login), leaving the Auth user
+  // intact. Match the server budget here.
+  static Future<void> _callPurgeAccountCallable() async {
+    final functions = FirebaseFunctions.instanceFor(
+      app: Firebase.app(),
+      region: 'europe-west1',
+    );
+    await functions
+        .httpsCallable(
+          'purgeAccount',
+          options: HttpsCallableOptions(
+            timeout: const Duration(seconds: 540),
+          ),
+        )
+        .call(<String, dynamic>{});
+  }
+
+  /// Forces a new ID token for the signed-in user; false when signed out.
+  static Future<bool> _forceRefreshIdToken() async {
+    final user = firebase_auth.FirebaseAuth.instance.currentUser;
+    if (user == null) return false;
+    await user.getIdToken(true);
+    return true;
+  }
+
+  /// `unauthenticated` means the callable got no valid ID token (stale or
+  /// missing — 2 prod users on 1.0.10). Refresh it once and retry before
+  /// asking the user to sign out and back in.
+  Future<void> _purgeWithOneTokenRefresh() async {
+    try {
+      await _callPurgeAccount();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'unauthenticated') rethrow;
+      bool refreshed;
+      try {
+        refreshed = await _refreshIdToken();
+      } catch (_) {
+        refreshed = false;
+      }
+      if (!refreshed) rethrow;
+      await _callPurgeAccount();
+    }
+  }
 
   /// Auth-only delete succeeded, or user is already gone (e.g. CF removed auth).
   Future<void> _applyAuthDeleteResult() async {
@@ -163,28 +222,7 @@ class DeleteCurrentUser {
 
   Future<void> call() async {
     try {
-      // Region must match the Cloud Function's deployment region. The
-      // current `functions/src/index.ts` pins europe-west1; if that ever
-      // moves, this constructor argument needs to follow.
-      //
-      // `purgeAccount` is deployed with timeoutSeconds: 540 and may recurse
-      // large Firestore trees, collection-group deletes, and Storage cleanup.
-      // The callable client default is only 60s — hitting that aborts the HTTP
-      // call while the function may still be running, then the auth-only
-      // fallback often fails (requires-recent-login), leaving the Auth user
-      // intact. Match the server budget here.
-      final functions = FirebaseFunctions.instanceFor(
-        app: Firebase.app(),
-        region: 'europe-west1',
-      );
-      await functions
-          .httpsCallable(
-            'purgeAccount',
-            options: HttpsCallableOptions(
-              timeout: const Duration(seconds: 540),
-            ),
-          )
-          .call(<String, dynamic>{});
+      await _purgeWithOneTokenRefresh();
       // Admin SDK already removed the Auth user — still run the normal app
       // sign-out so [AuthController] → [Unauthenticated] and the shell routes
       // to role selection (push cleanup, FCM token, cached drafts).
