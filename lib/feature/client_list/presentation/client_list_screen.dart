@@ -163,8 +163,15 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen>
     final merchantAsync =
         ref.watch(merchant_providers.currentMerchantForOwnerProvider);
     final merchantId = merchantAsync.valueOrNull?.id ?? '';
-    final clientsAsync =
-        ref.watch(crm_providers.merchantClientsProvider(merchantId));
+    // No store once loaded = the store could not be read (store-less
+    // accounts never reach the merchant area): an error — pull to refresh
+    // reloads the store — not « Aucun client pour l'instant ».
+    final clientsAsync = merchantId.isNotEmpty
+        ? ref.watch(crm_providers.merchantClientsProvider(merchantId))
+        : merchantAsync.isLoading
+            ? const AsyncValue<List<MerchantClientRow>>.loading()
+            : AsyncValue<List<MerchantClientRow>>.error(
+                StateError('store unavailable'), StackTrace.current);
 
     return _buildScaffold(context, clientsAsync, merchantId);
   }
