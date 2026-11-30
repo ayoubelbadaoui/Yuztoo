@@ -745,9 +745,10 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       // phone_index transaction was denied and the fallback also failed), build
       // a minimal valid document now so onboarding can still complete.
       if (!snap.exists) {
-        // ignore: avoid_print
-        print(
-            '[completeClientProfile] user doc missing for uid=$uid — creating minimal doc');
+        LoggerService.logInfo(
+          'completeClientProfile: user doc missing — creating minimal doc',
+          context: {'uid': uid},
+        );
         final authUser = FirebaseAuth.instance.currentUser;
         final minimalDoc = <String, dynamic>{
           'uid': uid,
@@ -833,8 +834,6 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       );
       return const Right<AuthFailure, Unit>(unit);
     } catch (e, st) {
-      // ignore: avoid_print
-      print('[completeClientProfile] EXCEPTION for uid=$uid: $e');
       LoggerService.logError(
         'Error completing client profile',
         error: e,
