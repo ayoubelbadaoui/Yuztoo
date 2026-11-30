@@ -101,10 +101,16 @@ class _StorefrontStateMessage extends StatelessWidget {
   const _StorefrontStateMessage({
     required this.icon,
     required this.title,
+    this.subtitle,
+    this.onRetry,
   });
 
   final IconData icon;
   final String title;
+  final String? subtitle;
+
+  /// Shows « Réessayer » (a failed read left the merchant on a dead end).
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -124,12 +130,34 @@ class _StorefrontStateMessage extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   title,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: StorefrontColors.textPrimary,
                   ),
                 ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      subtitle!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: StorefrontColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+                if (onRetry != null) ...[
+                  const SizedBox(height: 20),
+                  TextButton(
+                    onPressed: onRetry,
+                    child: const Text('Réessayer'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -160,9 +188,13 @@ extension _StorefrontScreenUi on _StorefrontScreenState {
         body: storefrontAsync.when(
           data: (storefront) {
             if (storefront == null) {
-              return const _StorefrontStateMessage(
+              // A shop-less account now goes to onboarding instead, so this
+              // mostly means the active shop could not be read (audit A10).
+              return _StorefrontStateMessage(
                 icon: Icons.storefront_outlined,
                 title: 'Commerce introuvable.',
+                subtitle: 'Vérifiez votre connexion puis réessayez.',
+                onRetry: _retryStorefront,
               );
             }
 
@@ -453,9 +485,11 @@ extension _StorefrontScreenUi on _StorefrontScreenState {
               ),
             ],
           ),
-          error: (error, stack) => const _StorefrontStateMessage(
+          error: (error, stack) => _StorefrontStateMessage(
             icon: Icons.error_outline_rounded,
             title: 'Impossible de charger la boutique.',
+            subtitle: 'Vérifiez votre connexion puis réessayez.',
+            onRetry: _retryStorefront,
           ),
         ),
       ),

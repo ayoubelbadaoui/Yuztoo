@@ -42,6 +42,12 @@ class StorefrontScreen extends ConsumerStatefulWidget {
 }
 
 class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
+  /// Re-reads the active shop after a failed load (« Réessayer »).
+  void _retryStorefront() {
+    ref.invalidate(merchant_providers.activeMerchantIdProvider);
+    ref.invalidate(storefrontProvider);
+  }
+
   bool _hoursHydratedFromStorefront = false;
   bool _isUploadingNewsImage = false;
   bool _isUploadingBannerProfile = false;
