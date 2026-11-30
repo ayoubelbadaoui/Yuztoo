@@ -1021,7 +1021,10 @@ class _CitiesWidgetState extends ConsumerState<_CitiesWidget> {
     if (authState is! Authenticated) return const SizedBox.shrink();
 
     final uid = authState.user.id;
-    final cities = ref.watch(connectedCitiesProvider(uid)).value ?? [];
+    // null while loading or after a failed read: adding then would save the
+    // new city as the only one.
+    final loaded = ref.watch(connectedCitiesProvider(uid)).valueOrNull;
+    final cities = loaded ?? const <String>[];
 
     return Wrap(
       spacing: 8,
@@ -1030,7 +1033,9 @@ class _CitiesWidgetState extends ConsumerState<_CitiesWidget> {
       children: [
         ...cities.map((name) => _buildPill(name, uid, cities)),
         GestureDetector(
-          onTap: () => _openAddCityPicker(context, uid, cities),
+          onTap: loaded == null
+              ? null
+              : () => _openAddCityPicker(context, uid, loaded),
           child: Container(
             width: 36,
             height: 36,

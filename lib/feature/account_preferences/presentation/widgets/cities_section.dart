@@ -171,7 +171,7 @@ class _CitiesSectionState extends ConsumerState<CitiesSection> {
 
   Future<void> _removeCity(String uid, String city) async {
     // Not loaded yet (slow network / error): never overwrite with [].
-    final current = ref.read(connectedCitiesProvider(uid)).value;
+    final current = ref.read(connectedCitiesProvider(uid)).valueOrNull;
     if (current == null) return;
     final updated = current.where((c) => c != city).toList();
     final result = await ref.read(setConnectedCitiesProvider).call(
@@ -212,7 +212,7 @@ class _CitiesSectionState extends ConsumerState<CitiesSection> {
           ? null
           : () {
               // Not loaded yet: adding now would wipe existing cities.
-              final cities = ref.read(connectedCitiesProvider(uid)).value;
+              final cities = ref.read(connectedCitiesProvider(uid)).valueOrNull;
               if (cities == null) return;
               _openAddCityPicker(context, uid, cities);
             },

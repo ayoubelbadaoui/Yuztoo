@@ -186,7 +186,9 @@ final connectedCitiesProvider =
     FutureProvider.family<List<String>, String>((ref, uid) async {
   final getCities = ref.read(getConnectedCitiesProvider);
   final result = await getCities.call(uid);
-  return result.fold((_) => <String>[], (list) => list);
+  // A failed read is an error: as `[]` it read as « no city », and the
+  // editors then saved `[...[], new]` over the real list.
+  return result.fold((failure) => throw failure, (list) => list);
 });
 
 final getConnectedCitiesMetadataProvider =
