@@ -228,6 +228,48 @@ service cloud.firestore {
     }
 
     // --- /merchants/{merchantId} -----------------------------------------
+    // --- Public counters (A09 / A17) -----------------------------------------
+    // Clients may move these only by the app's own step.
+
+    /** [field] goes up by exactly one (a missing field counts as 0). */
+    function incrementedByOne(field) {
+      return request.resource.data.get(field, 0) is int
+        && request.resource.data.get(field, 0)
+            == resource.data.get(field, 0) + 1;
+    }
+
+    /** 'YYYY-MM' is the month of [t] (UTC). */
+    function yearMonthIs(ym, t) {
+      return int(ym.split('-')[0]) == t.year()
+        && int(ym.split('-')[1]) == t.month();
+    }
+
+    /** 'YYYY-MM' is the current month. The app stamps it in the phone's local
+     *  time; ±14 h covers every time zone around a month boundary. */
+    function isCurrentYearMonth(ym) {
+      return ym is string
+        && ym.matches('^[0-9]{4}-[0-9]{2}$')
+        && (yearMonthIs(ym, request.time)
+          || yearMonthIs(ym, request.time - duration.value(14, 'h'))
+          || yearMonthIs(ym, request.time + duration.value(14, 'h')));
+    }
+
+    /** A monthly counter + its month: +1 in the same month, or restart at 1
+     *  for the current month. Nothing else changes. */
+    function monthlyCounterBump(counter, ymField) {
+      let r = request.resource.data;
+      let o = resource.data;
+      return r.diff(o).affectedKeys().hasOnly([counter, ymField])
+        && (
+          (r.get(ymField, null) != null
+            && r.get(ymField, null) == o.get(ymField, null)
+            && incrementedByOne(counter))
+          || (r.get(ymField, null) != o.get(ymField, null)
+            && r.get(counter, 0) == 1
+            && isCurrentYearMonth(r.get(ymField, '')))
+        );
+    }
+
     function isMerchantOwner(merchantId) {
       return isSignedIn()
         && exists(/databases/$(database)/documents/merchants/$(merchantId))
@@ -337,20 +379,18 @@ service cloud.firestore {
         && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['organization_id', 'subscription_plan']);
 
-      // Any signed-in user (e.g. a client following the merchant) may increment
-      // only the monthly connected-clients counter fields. The diff() check ensures
-      // no other field is touched.
+      // Any signed-in user (a client following the shop / completing a
+      // passage) may bump ONE monthly counter: +1 in the same month, or restart
+      // at 1 for the current month. No other field, no arbitrary value.
       allow update: if isSignedIn()
         && request.resource.data.owner_uid == resource.data.owner_uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['rappels_monthly_connected_clients', 'rappels_monthly_connected_ym']);
+        && monthlyCounterBump('rappels_monthly_connected_clients',
+            'rappels_monthly_connected_ym');
 
-      // Any signed-in user (client completing a passage) may increment only the
-      // validated-passage counter fields.
       allow update: if isSignedIn()
         && request.resource.data.owner_uid == resource.data.owner_uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['rappels_monthly_validated_passages', 'rappels_monthly_validated_ym']);
+        && monthlyCounterBump('rappels_monthly_validated_passages',
+            'rappels_monthly_validated_ym');
 
       allow delete: if false;
     }
@@ -665,10 +705,12 @@ service cloud.firestore {
     match /merchants/{merchantId}/promotions/{promoId} {
       allow read: if true;
       allow create, update, delete: if canManageStore(merchantId);
-      // Any signed-in user (client viewing a storefront) may increment view_count only.
+      // Any signed-in user (client viewing a storefront) may add exactly one
+      // view — nothing else, no arbitrary value.
       allow update: if isSignedIn()
         && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['view_count']);
+            .hasOnly(['view_count'])
+        && incrementedByOne('view_count');
     }
 
     // --- /merchants/{merchantId}/profile_views/{viewId} ---
@@ -859,7 +901,8 @@ service cloud.firestore {
                 .hasOnly(['sent_count']))
         || (isSignedIn()
             && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['open_count']));
+                .hasOnly(['open_count'])
+            && incrementedByOne('open_count'));
       allow delete: if false;
     }
 
