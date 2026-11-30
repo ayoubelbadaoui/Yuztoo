@@ -208,15 +208,35 @@ class _ScheduledNotificationsScreenState
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Text(
-          'Aucun commerce associé. Connectez-vous comme commerçant pour '
-          'gérer vos notifications programmées.',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.outfit(
-            fontSize: 13,
-            color: MerchantColors.textGrey,
-            height: 1.5,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              // In the merchant area a store exists (store-less accounts go
+              // to onboarding): no store id here is a failed load.
+              'Impossible de charger votre commerce. '
+              'Vérifiez votre connexion puis réessayez.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                color: MerchantColors.textGrey,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => ref.invalidate(
+                  merchant_providers.currentMerchantForOwnerProvider),
+              child: Text(
+                'Réessayer',
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: MerchantColors.gold,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -147,13 +147,35 @@ extension _EFideliteScreenUi on _EFideliteScreenState {
                       return Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(
-                            'Aucun commerce lié à ce compte. Terminez l’onboarding marchand.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.outfit(
-                              color: MerchantColors.textLightGrey,
-                              fontSize: 14,
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Impossible de charger votre commerce. '
+                                'Vérifiez votre connexion puis réessayez.',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.outfit(
+                                  color: MerchantColors.textLightGrey,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextButton(
+                                // In the merchant area a store exists
+                                // (store-less accounts go to onboarding):
+                                // null here is a failed load.
+                                onPressed: () => ref.invalidate(
+                                    currentMerchantForOwnerProvider),
+                                child: Text(
+                                  'Réessayer',
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: MerchantColors.gold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       );
