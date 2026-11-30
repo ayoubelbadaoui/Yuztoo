@@ -79,7 +79,8 @@ class _NotificationsAutoScreenState
   @override
   Widget build(BuildContext context) {
     final storefrontAsync = ref.watch(storefront_providers.storefrontProvider);
-    final merchantId = storefrontAsync.value?.id;
+    // `.value` rethrows a failed load: the whole screen became an error box.
+    final merchantId = storefrontAsync.valueOrNull?.id;
     final notificationsAsync = merchantId != null
         ? ref.watch(rappels_providers.autoNotificationsProvider(merchantId))
         : const AsyncValue<List<ActiveNotification>>.data([]);
