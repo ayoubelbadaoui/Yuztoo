@@ -11,6 +11,7 @@ final class UserProfileBasics extends Equatable {
     this.firstName,
     this.lastName,
     this.dateOfBirth,
+    this.ownerEmail,
   });
 
   final String email;
@@ -26,8 +27,13 @@ final class UserProfileBasics extends Equatable {
   /// Date of birth — used for birthday notifications and identity.
   final DateTime? dateOfBirth;
 
+  /// Merchant's professional contact email (`owner_email`), distinct from
+  /// the sign-in email.
+  final String? ownerEmail;
+
   @override
-  List<Object?> get props => <Object?>[email, phone, city, firstName, lastName, dateOfBirth];
+  List<Object?> get props =>
+      <Object?>[email, phone, city, firstName, lastName, dateOfBirth, ownerEmail];
 }
 
 

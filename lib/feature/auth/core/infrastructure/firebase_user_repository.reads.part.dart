@@ -141,6 +141,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
       final city = CityInput.isPlaceholder(rawCity) ? '' : rawCity;
       final firstName = (fsString(data['first_name']))?.trim();
       final lastName = (fsString(data['last_name']))?.trim();
+      final ownerEmail = (fsString(data['owner_email']))?.trim();
       final dobRaw = fsString(data['date_of_birth']);
       DateTime? dateOfBirth;
       if (dobRaw != null && dobRaw.isNotEmpty) {
@@ -157,6 +158,7 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
           firstName: firstName?.isNotEmpty == true ? firstName : null,
           lastName: lastName?.isNotEmpty == true ? lastName : null,
           dateOfBirth: dateOfBirth,
+          ownerEmail: ownerEmail?.isNotEmpty == true ? ownerEmail : null,
         ),
       );
     } catch (e, st) {
@@ -904,9 +906,11 @@ mixin _FirebaseUserRepositoryReads on _FirebaseUserRepositoryBase {
             '${dateOfBirth.day.toString().padLeft(2, '0')}';
       }
 
-      final oe = ownerEmail?.trim() ?? '';
-      if (oe.isNotEmpty) {
-        update['owner_email'] = oe.toLowerCase();
+      // null: unchanged; empty: the merchant cleared the field.
+      if (ownerEmail != null) {
+        final oe = ownerEmail.trim();
+        update['owner_email'] =
+            oe.isEmpty ? FieldValue.delete() : oe.toLowerCase();
       }
 
       // Mirror the avatar URL from Firebase Auth into Firestore so anything

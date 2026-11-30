@@ -66,6 +66,7 @@ class _MerchantIdentityEditScreenState
       _seededPersonal = true;
       _firstNameCtrl.text = basics.firstName ?? '';
       _lastNameCtrl.text = basics.lastName ?? '';
+      _ownerEmailCtrl.text = basics.ownerEmail ?? '';
       _selectedDob = basics.dateOfBirth;
     }
     if (!_seededShop && merchant != null) {
@@ -116,7 +117,8 @@ class _MerchantIdentityEditScreenState
             firstName: fn,
             lastName: ln.isNotEmpty ? ln : null,
             dateOfBirth: _selectedDob,
-            ownerEmail: oe.isNotEmpty ? oe : null,
+            // Seeded from the profile, so empty means « remove it ».
+            ownerEmail: _seededPersonal ? oe : (oe.isNotEmpty ? oe : null),
           ),
       if (merchantId.isNotEmpty && (dn.isNotEmpty || ph.isNotEmpty))
         ref.read(merchantRepositoryProvider).updateMerchant(
