@@ -146,13 +146,14 @@ class FirestoreClientNotificationRepository
       }
       await batch.commit();
 
-      for (final entry in openCounts.entries) {
-        final parts = entry.key.split('/');
-        if (parts.length != 2) continue;
-        for (var i = 0; i < entry.value; i++) {
-          await _recordSentNotificationOpen(parts[0], parts[1]);
-        }
-      }
+      // One +1 update per open (the rules accept +1 only), sent together
+      // rather than one round trip after another (A24).
+      await Future.wait([
+        for (final entry in openCounts.entries)
+          if (entry.key.split('/') case [final merchantId, final sentId])
+            for (var i = 0; i < entry.value; i++)
+              _recordSentNotificationOpen(merchantId, sentId),
+      ]);
 
       LoggerService.logInfo(
         'All notifications marked as read',
