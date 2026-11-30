@@ -137,6 +137,17 @@ class _EFideliteScreenState extends ConsumerState<EFideliteScreen> {
     );
     _viewMode =
         mode == EFideliteInitialMode.recap ? _EFideliteViewMode.recap : _EFideliteViewMode.wizard;
+    // The build's ref.listen only fires on CHANGES. When the shop is already
+    // loaded as the screen opens (the usual case), load the editing draft
+    // here — otherwise « Modifier » showed the defaults and « Enregistrer »
+    // saved them over the real programme (audit A11). Idempotent per
+    // merchant version, so the listener firing later changes nothing.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(loyaltyProgramEditingProvider.notifier)
+          .hydrateFromMerchantIfNeeded(merchant);
+    });
   }
 
   void _openWizard({required int initialStep, bool fromRecap = false}) {

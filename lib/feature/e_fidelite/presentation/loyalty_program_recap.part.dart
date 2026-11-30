@@ -256,14 +256,19 @@ class _RecapActionButton extends StatelessWidget {
                     : MerchantColors.gold,
               ),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: GoogleFonts.outfit(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: primary
-                      ? MerchantColors.darkOverlay
-                      : MerchantColors.gold,
+              // Long labels wrap instead of overflowing on a 384 pt wide phone
+              // (Galaxy A17: overflowed by 46 px).
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.outfit(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: primary
+                        ? MerchantColors.darkOverlay
+                        : MerchantColors.gold,
+                  ),
                 ),
               ),
             ],
