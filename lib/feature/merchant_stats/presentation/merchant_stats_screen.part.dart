@@ -656,10 +656,12 @@ extension _MerchantStatsScreenUi on _MerchantStatsScreenState {
                   const Icon(Icons.notifications_none_rounded,
                       color: MerchantColors.textGrey, size: 20),
                   const SizedBox(width: 12),
-                  Text(
-                    'Aucune notification envoyée ce mois.',
-                    style: GoogleFonts.outfit(
-                        fontSize: 13, color: MerchantColors.textGrey),
+                  Expanded(
+                    child: Text(
+                      'Aucune notification envoyée ce mois.',
+                      style: GoogleFonts.outfit(
+                          fontSize: 13, color: MerchantColors.textGrey),
+                    ),
                   ),
                 ],
               ),
