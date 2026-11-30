@@ -54,6 +54,20 @@ void main() {
       expect(out.map((m) => m.id), ['other']);
     });
 
+    test('DISC-3 excludes an own store whose id is not the owner uid', () {
+      // Second store (or any store created with its own id): owned via
+      // owner_uid, not via id == uid.
+      final own = Merchant(
+        id: 'store-2', ownerUid: 'me', name: 'Mine', email: '', phone: '',
+        city: 'Paris', status: 'active');
+      final out = filterProcheDeMoiMerchants(
+        cityMerchants: [own, _m('other')],
+        followedMerchantIds: const {},
+        currentUserId: 'me',
+      );
+      expect(out.map((m) => m.id), ['other']);
+    });
+
     test('followed + offline never appears (double exclusion)', () {
       final out = filterProcheDeMoiMerchants(
         cityMerchants: [

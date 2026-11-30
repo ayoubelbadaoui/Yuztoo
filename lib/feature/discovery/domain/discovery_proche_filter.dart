@@ -26,7 +26,13 @@ List<Merchant> filterProcheDeMoiMerchants({
     if (m.status != 'active') continue;
     if (isAssociationMerchant(m)) continue;
     if (followed.contains(id)) continue;
-    if (selfId != null && selfId.isNotEmpty && id == selfId) continue;
+    // Own store: legacy stores use the owner's uid as id, newer ones only
+    // carry it in owner_uid.
+    if (selfId != null &&
+        selfId.isNotEmpty &&
+        (id == selfId || m.ownerUid.trim() == selfId)) {
+      continue;
+    }
     out.add(m);
   }
   return out;
