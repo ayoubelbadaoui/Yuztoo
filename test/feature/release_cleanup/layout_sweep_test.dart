@@ -24,7 +24,6 @@ import 'package:flutter_yuztoo/feature/client_notification/application/providers
 import 'package:flutter_yuztoo/feature/client_list/presentation/client_list_screen.dart';
 import 'package:flutter_yuztoo/feature/loyalty/presentation/loyalty_cards_screen.dart';
 import 'package:flutter_yuztoo/feature/merchant/application/providers.dart';
-import 'package:flutter_yuztoo/feature/merchant/domain/entities/merchant.dart';
 import 'package:flutter_yuztoo/feature/merchant_notifications/presentation/merchant_notifications_hub_screen.dart';
 import 'package:flutter_yuztoo/feature/merchant_partners/presentation/merchant_partners_screen.dart';
 import 'package:flutter_yuztoo/feature/merchant_settings/presentation/data_privacy_screen.dart';
