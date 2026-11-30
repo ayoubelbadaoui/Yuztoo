@@ -69,6 +69,7 @@ import 'package:flutter_yuztoo/feature/profile/application/user_safety_providers
 import 'package:flutter_yuztoo/feature/profile/infrastructure/firestore_user_safety_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/testing/failing_firestore.dart';
 import 'galaxy_a17.dart';
 
 
@@ -178,13 +179,17 @@ void main() {
     'LegalTerms': const LegalDocumentScreen(document: LegalDocument.termsOfService),
     'AddPromoSheet': const Scaffold(body: AddPromoSheet()),
   };
-  for (final scale in [1.0, 1.3])
+  // LAYOUT-1: seeded data at 100 % / 130 % text. DOWN-1: every Firestore
+  // read and write fails — no screen may crash or turn into an error box.
+  for (final (mode, scale) in [('LAYOUT-1', 1.0), ('LAYOUT-1', 1.3), ('DOWN-1', 1.0)])
   for (final MapEntry(key: name, value: screen) in screens.entries) {
-    testWidgets('LAYOUT-1 $name at x$scale text', (t) async {
+    testWidgets(mode == 'DOWN-1' ? 'DOWN-1 $name with the backend down' : 'LAYOUT-1 $name at x$scale text', (t) async {
       useGalaxyA17(t);
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-      final db = await t.runAsync(_seed) as FakeFirebaseFirestore;
+      final FirebaseFirestore db = mode == 'DOWN-1'
+          ? FailingFirestore()
+          : await t.runAsync(_seed) as FakeFirebaseFirestore;
       final problems = <String>[];
       final oldOnError = FlutterError.onError;
       FlutterError.onError = (d) {
@@ -207,7 +212,7 @@ void main() {
           userSafetyRepositoryProvider.overrideWithValue(FirestoreUserSafetyRepository(firestore: db)),
           clientNotificationRepositoryProvider.overrideWithValue(FirestoreClientNotificationRepository(firestore: db)),
           selectedStoreMerchantIdProvider.overrideWith((ref) => 'shop-2'),
-          clientNotificationsStreamProvider.overrideWith((ref) => Stream.value([
+          if (mode == 'LAYOUT-1') clientNotificationsStreamProvider.overrideWith((ref) => Stream.value([
                 for (final type in ClientNotificationType.values)
                   ClientNotification(id: 'n-${type.name}', clientId: 'owner-1', merchantId: 'shop-2',
                       merchantName: 'Épicerie Fine et Cave à Vins des Quatre Saisons 2', type: type,
@@ -226,7 +231,9 @@ void main() {
       ));
       await t.pump();
       await t.runAsync(() => GoogleFonts.pendingFonts().timeout(const Duration(seconds: 3), onTimeout: () => const []));
-      problems.clear();
+      // First frame ran before the fonts loaded: its overflows are not real,
+      // anything else (a build exception) is.
+      problems.removeWhere((p) => p.contains('overflowed'));
       for (var i = 0; i < 8; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
         await t.pump(const Duration(milliseconds: 150));
@@ -235,7 +242,7 @@ void main() {
       while ((e = t.takeException()) != null) {
         problems.add(e.toString().split('\n').first);
       }
-      if (const bool.fromEnvironment('SWEEP_SEEN')) debugPrint('SEEN $name x$scale: ${find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? '').where((x) => x.isNotEmpty && x != 'Accueil').take(16).join(' / ')}');
+      if (const bool.fromEnvironment('SWEEP_SEEN')) debugPrint('SEEN $mode $name x$scale: ${find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? '').where((x) => x.isNotEmpty && x != 'Accueil').take(16).join(' / ')}');
       FlutterError.onError = oldOnError; // before asserting: failures stay clean
       final overflows = problems.where((p) => p.contains('overflowed')).toSet();
       final others = problems.where((p) => !p.contains('overflowed')).toSet();
@@ -244,6 +251,7 @@ void main() {
           reason: 'real fonts not loaded (square test glyphs): widths would be wrong');
       expect(overflows, isEmpty, reason: '$name overflows on a Galaxy A17');
       expect(others, isEmpty, reason: '$name throws while laying out');
+      expect(find.byType(ErrorWidget), findsNothing, reason: '$name shows an error box');
     });
   }
 }
