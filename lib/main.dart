@@ -25,6 +25,7 @@ import 'types.dart';
 import 'core/shared/widgets/bottom_nav.dart';
 import 'core/navigation/shell_chrome.dart';
 import 'core/navigation/shell_navigation_policy.dart';
+import 'app/application/merchant_switch_target.dart';
 import 'app/application/session_route_resolver.dart';
 import 'app/presentation/shell_screen_builder.dart';
 import 'core/presentation/shell/shell_frame.dart';

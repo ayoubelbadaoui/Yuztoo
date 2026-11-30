@@ -159,6 +159,20 @@ final currentMerchantForOwnerProvider =
   }
 });
 
+/// Whether the signed-in user has a shop document: `true`/`false` from a
+/// successful read, `null` when it could not be read. Unlike
+/// [hasLinkedMerchantAccountProvider] the merchant ROLE alone does not count.
+final ownsMerchantStoreProvider = FutureProvider.autoDispose<bool?>((ref) async {
+  final authState = ref.watch(auth_providers.authStateProvider);
+  if (authState is! Authenticated) return false;
+  final linked = await ref.watch(currentMerchantForOwnerProvider.future);
+  if (linked != null) return true;
+  final owned = await ref
+      .watch(merchantRepositoryProvider)
+      .getMerchantsByOwnerUid(authState.user.id);
+  return owned.fold((_) => null, (list) => list.isNotEmpty);
+});
+
 /// Whether the signed-in user owns a merchant (pro) profile — used for the
 /// client-home "switch to merchant" affordance even when `roles.merchant` is
 /// missing from a stale auth snapshot.

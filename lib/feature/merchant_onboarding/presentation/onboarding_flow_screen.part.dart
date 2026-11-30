@@ -180,9 +180,10 @@ class _StepEntrance extends StatelessWidget {
 
 /// Ghost "skip" text button.
 class _SkipButton extends StatelessWidget {
-  const _SkipButton({required this.onTap});
+  const _SkipButton({required this.onTap, this.label = 'Passer'});
 
   final VoidCallback onTap;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +193,7 @@ class _SkipButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text(
-          'Passer',
+          label,
           style: GoogleFonts.outfit(
             fontSize: 14,
             fontWeight: FontWeight.w500,
@@ -208,9 +209,13 @@ class _SkipButton extends StatelessWidget {
 // ─── Step widgets ────────────────────────────────────────────────────────────
 
 class _StepWelcome extends StatelessWidget {
-  const _StepWelcome({required this.onNext});
+  const _StepWelcome({required this.onNext, this.onBack});
 
   final VoidCallback onNext;
+
+  /// Leave the wizard: back to the client space for a dual account, sign-out
+  /// offer otherwise (see the shell's merchantOnboardingBack).
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -302,6 +307,10 @@ class _StepWelcome extends StatelessWidget {
               ),
             ),
           ),
+          if (onBack != null) ...[
+            const SizedBox(height: 8),
+            _SkipButton(label: 'Plus tard', onTap: onBack!),
+          ],
         ],
       ),
     );

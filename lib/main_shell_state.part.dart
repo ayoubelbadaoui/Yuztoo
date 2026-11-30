@@ -1333,17 +1333,28 @@ class _RootShellState extends ConsumerState<_RootShell>
       final completedResult = await repo.isMerchantOnboardingCompleted(uid);
       var completed = completedResult.fold((_) => null, (v) => v);
 
-      // `onboarding.merchant` can be missing or stale while `merchants/{id}`
-      // already exists (legacy / interrupted writes). If a storefront doc is
-      // linked, treat onboarding as done so dual users are not sent through
-      // the full wizard again on every role switch.
-      var canOpenMerchantShell = completed == true;
-      if (!canOpenMerchantShell) {
+      // A shop document decides, not `onboarding.merchant` (can be missing
+      // or stale for legacy / interrupted writes) nor the merchant role (an
+      // account with the role but no shop opened an empty storefront,
+      // « Commerce introuvable. »). See [decideMerchantSwitchTarget].
+      bool? ownsStore;
+      try {
+        ownsStore =
+            await ref.read(merchant_providers.ownsMerchantStoreProvider.future);
+      } catch (_) {}
+      var hasMerchantAccountFallback = false;
+      if (ownsStore == null) {
         try {
-          canOpenMerchantShell = await ref
+          hasMerchantAccountFallback = await ref
               .read(merchant_providers.hasLinkedMerchantAccountProvider.future);
         } catch (_) {}
       }
+      final canOpenMerchantShell = decideMerchantSwitchTarget(
+            ownsStore: ownsStore,
+            onboardingCompleted: completed,
+            hasMerchantAccountFallback: hasMerchantAccountFallback,
+          ) ==
+          MerchantSwitchTarget.storefront;
 
       if (canOpenMerchantShell) {
         // Already has a merchant profile — switch immediately.
@@ -1393,7 +1404,27 @@ class _RootShellState extends ConsumerState<_RootShell>
     }
   }
 
+  /// « Modifier mon profil commerçant » from the client profile: without a
+  /// shop there is no pro profile to edit — create the shop first.
+  Future<void> _openProProfileFromClient() async {
+    bool? ownsStore;
+    try {
+      ownsStore =
+          await ref.read(merchant_providers.ownsMerchantStoreProvider.future);
+    } catch (_) {}
+    if (!mounted) return;
+    if (ownsStore == false) {
+      await _switchToMerchant();
+      return;
+    }
+    setState(() => _pushNestedScreen(ScreenId.merchantProfileSummary));
+  }
+
   void _handleNavigate(String screen) {
+    if (screen == 'pro-profile' && _role == UserRole.client) {
+      unawaited(_openProProfileFromClient());
+      return;
+    }
     // Within-app navigation (manual state for nested screens)
     final target = ShellNavigationPolicy.screenForCommand(
       screen,

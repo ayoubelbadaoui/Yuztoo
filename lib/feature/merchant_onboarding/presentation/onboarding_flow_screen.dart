@@ -168,7 +168,7 @@ class _MerchantOnboardingFlowScreenState
   /// the next field.
   Widget _buildCurrentStep(MerchantOnboardingData data) {
     final steps = <Widget>[
-      _StepWelcome(onNext: _goNext),
+      _StepWelcome(onNext: _goNext, onBack: widget.onBack),
       if (!widget.skipPersonalInfo)
         _StepOwnerInfo(
           firstNameController: _ownerFirstNameController,
