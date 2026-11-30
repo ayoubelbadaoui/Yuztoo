@@ -35,6 +35,12 @@ import {
   SegmentThresholds,
   thresholdsFromGratificationConfig,
 } from "./client_segment_core";
+import {
+  SCHEDULED_NOTIF_MAX_ATTEMPTS,
+  STALE_PROCESSING_MS,
+  dispositionAfterScheduledNotifError,
+  dispositionForStaleProcessing,
+} from "./scheduled_notification_retry";
 
 admin.initializeApp();
 
@@ -2335,11 +2341,12 @@ export const dailyBonExpirationScan = functions
 // per-client notification doc write that triggers onNotificationCreated
 // for FCM).
 //
-// Idempotency: each doc carries a status field (pending → sent | failed
-// | cancelled) and a transactional update flips pending→processing
-// before the fan-out so a concurrent tick can't double-fire it. The
-// "processing" intermediate is only kept in-memory for the same
-// invocation; persisted final states are sent / failed / cancelled.
+// Idempotency: pending → processing (claim txn) → sent | failed.
+// Once follower inbox writes start, fanout_started_at is set and the
+// catch path must NEVER return the doc to pending (that re-spammed
+// followers every 5 minutes). Pre-fanout errors may retry up to
+// SCHEDULED_NOTIF_MAX_ATTEMPTS; stuck "processing" docs older than
+// STALE_PROCESSING_MS are recovered on later ticks.
 //
 // Quota: same rule as immediate sends (see notification_quota_core.ts —
 // currently disabled). If the merchant is over quota when a scheduled
@@ -2348,7 +2355,8 @@ export const dailyBonExpirationScan = functions
 // merchant can see why it didn't go out.
 //
 // Required Firestore index: collection-group scheduled_notifications
-// on (status ASC, scheduled_at ASC).
+// on (status ASC, scheduled_at ASC). status==processing recovery uses
+// a single-field collection-group query (auto-indexed).
 export const processScheduledNotifications = functions
   .region("europe-west1")
   .runWith({ timeoutSeconds: 540, memory: "512MB" })
@@ -2356,8 +2364,56 @@ export const processScheduledNotifications = functions
   .timeZone("Europe/Paris")
   .onRun(async () => {
     const now = admin.firestore.Timestamp.now();
+    const nowMs = now.toMillis();
     let processed = 0;
     let failedQuota = 0;
+    let staleRecovered = 0;
+
+    // ── Recover stuck "processing" (timeout / instance kill) ───────────
+    try {
+      const processingSnap = await db
+        .collectionGroup("scheduled_notifications")
+        .where("status", "==", "processing")
+        .get();
+      await processInChunks(processingSnap.docs, 10, async (doc) => {
+        const data = doc.data() ?? {};
+        const started = data.processing_started_at as
+          | admin.firestore.Timestamp
+          | undefined;
+        const startedMs = started?.toMillis?.() ?? 0;
+        // Missing timestamp → treat as immediately stale.
+        const ageMs = startedMs > 0 ? nowMs - startedMs : STALE_PROCESSING_MS + 1;
+        const attempts = Number(data.attempts ?? 1);
+        const fanoutStarted = data.fanout_started_at != null;
+        const disposition = dispositionForStaleProcessing({
+          fanoutStarted,
+          attempts,
+          processingAgeMs: ageMs,
+        });
+        if (disposition.action === "noop") return;
+        try {
+          if (disposition.action === "retry_pending") {
+            await doc.ref.update({ status: "pending" });
+          } else {
+            await doc.ref.update({
+              status: "failed",
+              failure_reason: disposition.reason,
+              sent_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+          }
+          staleRecovered++;
+        } catch (e) {
+          functions.logger.warn("scheduled-notifs stale recovery failed", {
+            docId: doc.id,
+            error: e,
+          });
+        }
+      });
+    } catch (e) {
+      functions.logger.error("scheduled-notifs processing query failed", {
+        error: e,
+      });
+    }
 
     let pendingSnap: admin.firestore.QuerySnapshot;
     try {
@@ -2387,19 +2443,40 @@ export const processScheduledNotifications = functions
         ? rawSegments.filter((s): s is string => typeof s === "string")
         : [];
 
+      let attempts = 0;
+      let fanoutStarted = false;
+      let sent = 0;
+
       try {
-        // Atomic claim of the doc — flip status to "processing" and
-        // bail out if another tick already grabbed it. Done in a
-        // transaction so two concurrent tick invocations cannot both
-        // observe pending.
-        const claimed = await db.runTransaction<boolean>(async (tx) => {
+        // Atomic claim — pending → processing, bump attempts.
+        // If attempts would exceed max, fail permanently instead.
+        const claimed = await db.runTransaction<{
+          ok: boolean;
+          attempts: number;
+        } | null>(async (tx) => {
           const fresh = await tx.get(doc.ref);
-          if (!fresh.exists) return false;
-          if (fresh.data()?.status !== "pending") return false;
-          tx.update(doc.ref, { status: "processing" });
-          return true;
+          if (!fresh.exists) return null;
+          if (fresh.data()?.status !== "pending") return null;
+          const nextAttempts = Number(fresh.data()?.attempts ?? 0) + 1;
+          if (nextAttempts > SCHEDULED_NOTIF_MAX_ATTEMPTS) {
+            tx.update(doc.ref, {
+              status: "failed",
+              failure_reason: "max_attempts",
+              attempts: nextAttempts,
+              sent_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+            return { ok: false, attempts: nextAttempts };
+          }
+          tx.update(doc.ref, {
+            status: "processing",
+            attempts: nextAttempts,
+            processing_started_at:
+              admin.firestore.FieldValue.serverTimestamp(),
+          });
+          return { ok: true, attempts: nextAttempts };
         });
-        if (!claimed) return;
+        if (!claimed?.ok) return;
+        attempts = claimed.attempts;
 
         // Quota check — same rule as the app (free plan only, and only once
         // the quota is enabled). Failing this is a final state.
@@ -2408,11 +2485,9 @@ export const processScheduledNotifications = functions
           .doc(merchantId)
           .get();
         const merchantData = merchantSnap.data() ?? {};
-        // Resolve at quick-send time too — same root reason as
-        // [fireAutoNotification].
         const merchantName: string = resolveMerchantPublicName(merchantData);
 
-        if (isOverWeeklyNotificationQuota(merchantData, now.toMillis())) {
+        if (isOverWeeklyNotificationQuota(merchantData, nowMs)) {
           await doc.ref.update({
             status: "failed",
             failure_reason: "quota_exceeded",
@@ -2422,7 +2497,6 @@ export const processScheduledNotifications = functions
           return;
         }
 
-        // Resolve eligible followers.
         const followerIds = await getFollowerIds(merchantId);
         if (followerIds.length === 0) {
           await doc.ref.update({
@@ -2433,13 +2507,13 @@ export const processScheduledNotifications = functions
           return;
         }
 
-        // Apply segment filter when audience is "Certains clients".
         let targetIds = followerIds;
         if (audience === "Certains clients" && segments.length > 0) {
           // Same segments as the app (shop thresholds, manual labels).
-          // If any target's segment cannot be read, nothing is written:
-          // the error below puts the doc back to `pending` and the next
-          // tick retries. A failure is never counted as "nouveau".
+          // If any target's segment cannot be read, nothing is written: the
+          // error below is a pre-fan-out failure, so the doc goes back to
+          // `pending` (up to SCHEDULED_NOTIF_MAX_ATTEMPTS) and a later tick
+          // retries. A failure is never counted as "nouveau".
           const thresholds = await loadSegmentThresholds(merchantId);
           const filtered: string[] = [];
           let unclassified = 0;
@@ -2467,7 +2541,6 @@ export const processScheduledNotifications = functions
           targetIds = filtered;
         }
 
-        // Drop blocked clients (mirrors onPromotionCreated).
         if (targetIds.length > 0) {
           const after: string[] = [];
           await processInChunks(targetIds, 16, async (clientId) => {
@@ -2506,10 +2579,13 @@ export const processScheduledNotifications = functions
           scheduled_notification_id: doc.id,
         });
 
-        // Write one notification doc per filtered follower. Same shape
-        // as fireAutoNotification's auto/quick-send writes so
-        // onNotificationCreated handles the FCM push uniformly.
-        let sent = 0;
+        // Point of no return for retries: inbox writes (and thus FCM) follow.
+        await doc.ref.update({
+          fanout_started_at: admin.firestore.FieldValue.serverTimestamp(),
+          sent_notification_id: sentNotifRef.id,
+        });
+        fanoutStarted = true;
+
         await processInChunks(targetIds, 32, async (clientId) => {
           try {
             await db
@@ -2525,8 +2601,7 @@ export const processScheduledNotifications = functions
                 body: text,
                 is_read: false,
                 sent_notification_id: sentNotifRef.id,
-                created_at:
-                  admin.firestore.FieldValue.serverTimestamp(),
+                created_at: admin.firestore.FieldValue.serverTimestamp(),
               });
             sent++;
           } catch (e) {
@@ -2540,19 +2615,15 @@ export const processScheduledNotifications = functions
 
         await sentNotifRef.set({ sent_count: sent }, { merge: true });
 
-        // Increment merchant quota counter (same as quick-send path).
-        // Uses a transaction so the read-modify-write of the rolling
-        // window stays consistent under concurrent ticks.
         await db.runTransaction(async (tx) => {
           const merchantRef = db.collection("merchants").doc(merchantId);
           const fresh = await tx.get(merchantRef);
           const fdata = fresh.data() ?? {};
-          const fCount: number =
-            Number(fdata.weekly_notif_sent_count ?? 0);
+          const fCount: number = Number(fdata.weekly_notif_sent_count ?? 0);
           const fReset = fdata.weekly_notif_reset_at;
           const fWindowOpen =
             fReset &&
-            (now.toMillis() - fReset.toMillis()) < NOTIFICATION_QUOTA_WINDOW_MS;
+            nowMs - fReset.toMillis() < NOTIFICATION_QUOTA_WINDOW_MS;
           tx.update(merchantRef, {
             weekly_notif_sent_count: fWindowOpen ? fCount + 1 : 1,
             weekly_notif_reset_at: fWindowOpen
@@ -2571,13 +2642,29 @@ export const processScheduledNotifications = functions
         functions.logger.error("scheduled notif processing failed", {
           merchantId,
           docId: doc.id,
+          attempts,
+          fanoutStarted,
+          sent,
           error: e,
         });
-        // Best-effort: leave the doc as `processing` would be confusing
-        // — flip back to pending so the next tick retries. If the
-        // failure is deterministic the merchant can cancel manually.
+        const disposition = dispositionAfterScheduledNotifError({
+          fanoutStarted,
+          attempts,
+        });
         try {
-          await doc.ref.update({ status: "pending" });
+          if (disposition.action === "retry_pending") {
+            await doc.ref.update({ status: "pending" });
+          } else {
+            const failUpdate: Record<string, unknown> = {
+              status: "failed",
+              failure_reason: disposition.reason,
+              sent_at: admin.firestore.FieldValue.serverTimestamp(),
+            };
+            if (fanoutStarted) {
+              failUpdate.sent_count = sent;
+            }
+            await doc.ref.update(failUpdate);
+          }
         } catch {
           /* swallow */
         }
@@ -2587,6 +2674,7 @@ export const processScheduledNotifications = functions
     functions.logger.info("Scheduled notifications tick complete", {
       processed,
       failedQuota,
+      staleRecovered,
     });
     return null;
   });
@@ -2603,9 +2691,12 @@ export const processScheduledNotifications = functions
 //   2. Delete merchants/*/loyalty_clients|pending_clients|active_validations|clients
 //      docs whose id is this uid (collection-group + follow fallback).
 //   3. Remove data_export_requests/{uid}.
-//   4. Delete Storage prefixes users/{uid}/ and merchants/{merchant_id}/.
-//   5. Recursively delete users/{uid} (+ merchants/{merchant_id} if owned).
-//   6. Free email_index / phone_index (by known ids + uid query).
+//   4. Delete Storage prefix users/{uid}/.
+//   5. Recursively delete users/{uid}.
+//   6. Delete merchants/{merchant_id} (+ Storage) ONLY when that merchant doc
+//      exists and owner_uid === uid. Never trust a client-writable
+//      users.merchant_id alone (spoof / active-store pointer / team member).
+//   7. Free email_index / phone_index (by known ids + uid query).
 //
 // Idempotent best-effort — safe if purgeAccount already cleaned then Auth
 // delete fires onAuthUserDeleted, or Console delete runs the trigger alone.
@@ -2704,15 +2795,48 @@ async function cascadeEraseUserData(
     });
   }
 
+  // Only erase a shop the deleted user actually owns. users.merchant_id is
+  // client-writable (active store / onboarding link) and must not authorize
+  // destroying another merchant's tree + Storage.
+  let deletedMerchantId: string | null = null;
   if (merchantId) {
-    await deleteStoragePrefix(`merchants/${merchantId}`);
+    let owned = false;
+    let ownerUid: string | null = null;
+    let merchantExists = false;
     try {
-      await db.recursiveDelete(db.collection("merchants").doc(merchantId));
+      const merchantSnap = await db.collection("merchants").doc(merchantId).get();
+      merchantExists = merchantSnap.exists;
+      const rawOwner = merchantSnap.data()?.owner_uid;
+      ownerUid = typeof rawOwner === "string" ? rawOwner : null;
+      owned = merchantExists && ownerUid === uid;
     } catch (e) {
-      functions.logger.error(
-        "cascadeEraseUserData: recursiveDelete merchants failed",
+      functions.logger.warn(
+        "cascadeEraseUserData: merchant ownership check failed — skipping merchant delete",
         { uid, merchantId, error: e }
       );
+    }
+
+    if (!owned) {
+      functions.logger.warn(
+        "cascadeEraseUserData: refusing to delete merchant — owner_uid mismatch or missing",
+        {
+          uid,
+          merchantId,
+          exists: merchantExists,
+          ownerUid,
+        }
+      );
+    } else {
+      await deleteStoragePrefix(`merchants/${merchantId}`);
+      try {
+        await db.recursiveDelete(db.collection("merchants").doc(merchantId));
+        deletedMerchantId = merchantId;
+      } catch (e) {
+        functions.logger.error(
+          "cascadeEraseUserData: recursiveDelete merchants failed",
+          { uid, merchantId, error: e }
+        );
+      }
     }
   }
 
@@ -2721,9 +2845,10 @@ async function cascadeEraseUserData(
 
   functions.logger.info("cascadeEraseUserData: completed", {
     uid,
-    merchantId: merchantId ?? null,
+    merchantIdPointed: merchantId ?? null,
+    merchantIdDeleted: deletedMerchantId,
   });
-  return { merchantId: merchantId ?? null };
+  return { merchantId: deletedMerchantId };
 }
 
 /**
@@ -2967,3 +3092,5 @@ export {
   adminDeleteYuztooNews,
   crmBridgeYuztooNews,
 } from "./admin/crm_yuztoo_news";
+
+export { crmBridgeCmsCatalog } from "./admin/crm_cms_catalog";
