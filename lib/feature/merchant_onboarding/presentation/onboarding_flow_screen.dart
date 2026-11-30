@@ -306,6 +306,10 @@ class _MerchantOnboardingFlowScreenState
                   ),
                 ),
                 _buildBottomBar(data),
+                // Like the top inset above: keep each step's last action
+                // (« Passer », « Suivant ») above Android's navigation bar.
+                // paddingOf is 0 while the keyboard is open.
+                SizedBox(height: MediaQuery.paddingOf(context).bottom),
               ],
             ),
           ),
