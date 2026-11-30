@@ -179,12 +179,15 @@ class FirestoreFollowedMerchantsRepository implements FollowedMerchantsRepositor
     try {
       final doc = await _followedRef(userId).doc(merchantId).get();
       return Right<AppFailure, bool>(doc.exists);
-    } on FirebaseException catch (e, st) {
-      LoggerService.logError('Firebase error checking follow state', error: e, stackTrace: st);
-      return const Right<AppFailure, bool>(false);
     } catch (e, st) {
+      // Unknown is not « not following »: answering false asked followers to
+      // follow again (heart level reset, counted twice as a new client).
       LoggerService.logError('Error checking follow state', error: e, stackTrace: st);
-      return const Right<AppFailure, bool>(false);
+      return Left<AppFailure, bool>(UnexpectedFailure(
+        message: 'Impossible de vérifier le suivi de ce commerce. Réessayez.',
+        cause: e,
+        stackTrace: st,
+      ));
     }
   }
 
