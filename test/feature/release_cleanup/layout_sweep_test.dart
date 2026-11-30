@@ -41,6 +41,32 @@ import 'package:flutter_yuztoo/feature/rappels/presentation/rappels_screen.dart'
 import 'package:flutter_yuztoo/feature/rappels/presentation/scheduled_notifications_screen.dart';
 import 'package:flutter_yuztoo/feature/storefront/presentation/storefront_edit_profile_screen.dart';
 import 'package:flutter_yuztoo/feature/storefront/presentation/storefront_screen.dart';
+import 'package:flutter_yuztoo/feature/discovery/presentation/discovery_screen.dart';
+import 'package:flutter_yuztoo/feature/store_profile/presentation/store_profile_screen.dart';
+import 'package:flutter_yuztoo/feature/store_profile/application/providers.dart' show selectedStoreMerchantIdProvider;
+import 'package:flutter_yuztoo/feature/e_fidelite/presentation/e_fidelite_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_settings/presentation/merchant_identity_edit_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_settings/presentation/client_gratification_config_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_settings/presentation/merchant_storefront_links_screen.dart';
+import 'package:flutter_yuztoo/feature/auth/login/presentation/login_screen.dart';
+import 'package:flutter_yuztoo/feature/auth/signup/presentation/signup_screen.dart';
+import 'package:flutter_yuztoo/feature/role_selection/presentation/role_selection_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_onboarding/presentation/onboarding_flow_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_onboarding/presentation/merchant_benefits_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_onboarding/presentation/subcategory_selection_screen.dart';
+import 'package:flutter_yuztoo/feature/client_onboarding/presentation/client_onboarding_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant/presentation/merchant_profile_form_screen.dart';
+import 'package:flutter_yuztoo/feature/merchant_qr/presentation/merchant_qr_screen.dart';
+import 'package:flutter_yuztoo/feature/legal/domain/legal_document.dart';
+import 'package:flutter_yuztoo/feature/legal/presentation/legal_document_screen.dart';
+import 'package:flutter_yuztoo/feature/promotions/presentation/widgets/add_promo_sheet.dart';
+import 'package:flutter_yuztoo/types.dart';
+import 'package:flutter_yuztoo/feature/storage/domain/repositories/storage_repository.dart';
+import 'package:flutter_yuztoo/feature/storage/infrastructure/storage_repository_provider.dart';
+import 'package:flutter_yuztoo/feature/client_notification/infrastructure/client_notification_repository_provider.dart';
+import 'package:flutter_yuztoo/feature/client_notification/infrastructure/firestore_client_notification_repository.dart';
+import 'package:flutter_yuztoo/feature/profile/application/user_safety_providers.dart';
+import 'package:flutter_yuztoo/feature/profile/infrastructure/firestore_user_safety_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'galaxy_a17.dart';
@@ -88,10 +114,18 @@ Future<FakeFirebaseFirestore> _seed() async {
     await db.collection('users').doc('client-$c').set({'first_name': 'Jean-Baptiste', 'last_name': 'Montgolfier-Desrosiers $c', 'city': 'Belfort'});
     await db.collection('merchants').doc('shop-1').collection('loyalty_clients').doc('client-$c')
         .set({'validated_passages': c * 3, 'first_visit_at': now, 'last_visit_at': now, 'cumulative_spend_euros': 120.0 * c});
+    await db.collection('users').doc('client-$c').collection('followed_merchants').doc('shop-1')
+        .set({'merchant_id': 'shop-1', 'followed_at': now, 'heart_level': c.isEven ? 2 : 1});
     await db.collection('merchants').doc('shop-1').collection('clients').doc('client-$c')
         .set({'first_name': 'Jean-Baptiste', 'last_name': 'Montgolfier-Desrosiers $c', 'created_at': now, 'followed_at': now});
   }
   return db;
+}
+
+/// No Storage bucket in tests; listing screens never upload.
+class _NoStorage implements StorageRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 void main() {
@@ -123,6 +157,26 @@ void main() {
     'AccountPreferences': const AccountPreferencesScreen(),
     'IdentificationSecurity': const IdentificationSecurityScreen(),
     'DataPrivacy': const DataPrivacyScreen(),
+    'Discovery': DiscoveryScreen(onBack: () {}, onNotifications: () {}, onStoreSelect: (_) {}),
+    'StoreProfile': StoreProfileScreen(onBack: () {}),
+    'EFidelite': const EFideliteScreen(),
+    'MerchantIdentityEdit': const MerchantIdentityEditScreen(),
+    'ClientGratificationConfig': const ClientGratificationConfigScreen(),
+    'MerchantStorefrontLinks': const MerchantStorefrontLinksScreen(),
+    'LoginClient': LoginScreen(role: UserRole.client, onBack: () {}, onSignup: () {}, onNavigateToOAuthCompletion: () {}),
+    'LoginMerchant': LoginScreen(role: UserRole.merchant, onBack: () {}, onSignup: () {}, onNavigateToOAuthCompletion: () {}),
+    'SignupClient': SignupScreen(role: UserRole.client, onBack: () {}, onNavigateToOtp: (_) {}, onNavigateToOAuthCompletion: () {}),
+    'SignupMerchant': SignupScreen(role: UserRole.merchant, onBack: () {}, onNavigateToOtp: (_) {}, onNavigateToOAuthCompletion: () {}),
+    'RoleSelection': RoleSelectionScreen(onSelectRole: (_) {}),
+    for (var step = 0; step < 10; step++)
+      'MerchantOnboarding step $step': MerchantOnboardingFlowScreen(onBack: () {}, onComplete: () {}, initialStep: step),
+    'MerchantBenefits': MerchantBenefitsScreen(onBack: () {}, onNext: () {}),
+    'SubcategorySelection': SubcategorySelectionScreen(onBack: () {}, onNext: () {}),
+    'ClientOnboarding': ClientOnboardingScreen(onComplete: () {}),
+    'MerchantProfileForm': const MerchantProfileFormScreen(),
+    'MerchantQRCode': MerchantQRCodeScreen(onBack: () {}),
+    'LegalTerms': const LegalDocumentScreen(document: LegalDocument.termsOfService),
+    'AddPromoSheet': const Scaffold(body: AddPromoSheet()),
   };
   for (final scale in [1.0, 1.3])
   for (final MapEntry(key: name, value: screen) in screens.entries) {
@@ -145,7 +199,14 @@ void main() {
           auth_providers.authStateProvider.overrideWith((ref) => const Authenticated(AuthUser(
               id: 'owner-1', email: 'owner@example.com', displayName: 'Sara Martin',
               roles: {'client': true, 'merchant': true, 'provider': true}))),
+          auth_providers.currentUserIdProvider.overrideWithValue('owner-1'),
           firebaseFirestoreProvider.overrideWithValue(db),
+          storageRepositoryProvider.overrideWithValue(_NoStorage()),
+          // These two build on FirebaseFirestore.instance directly (same
+          // database as firebaseFirestoreProvider in prod): point them at the fake.
+          userSafetyRepositoryProvider.overrideWithValue(FirestoreUserSafetyRepository(firestore: db)),
+          clientNotificationRepositoryProvider.overrideWithValue(FirestoreClientNotificationRepository(firestore: db)),
+          selectedStoreMerchantIdProvider.overrideWith((ref) => 'shop-2'),
           clientNotificationsStreamProvider.overrideWith((ref) => Stream.value([
                 for (final type in ClientNotificationType.values)
                   ClientNotification(id: 'n-${type.name}', clientId: 'owner-1', merchantId: 'shop-2',
@@ -174,6 +235,7 @@ void main() {
       while ((e = t.takeException()) != null) {
         problems.add(e.toString().split('\n').first);
       }
+      if (const bool.fromEnvironment('SWEEP_SEEN')) debugPrint('SEEN $name x$scale: ${find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? '').where((x) => x.isNotEmpty && x != 'Accueil').take(16).join(' / ')}');
       FlutterError.onError = oldOnError; // before asserting: failures stay clean
       final overflows = problems.where((p) => p.contains('overflowed')).toSet();
       final others = problems.where((p) => !p.contains('overflowed')).toSet();
