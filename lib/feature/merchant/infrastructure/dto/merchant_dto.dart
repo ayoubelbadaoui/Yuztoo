@@ -164,6 +164,14 @@ class MerchantDto {
       return 0;
     }
 
+    // Monthly counters are reset only by the next event of a new month: a
+    // count stamped with another month (`*_ym`, YYYY-MM) is that month's
+    // figure, so this month's is 0.
+    final now = DateTime.now();
+    final currentYm = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    int thisMonthOnly(dynamic count, dynamic stampedYm) =>
+        stampedYm == currentYm ? nonNegativeInt(count) : 0;
+
     Map<String, dynamic>? loyaltyRaw;
     final lp = data['loyalty_program'];
     if (lp is Map) {
@@ -223,10 +231,14 @@ class MerchantDto {
       passageCooldownEnabled: data['passage_cooldown_enabled'] is bool
           ? data['passage_cooldown_enabled'] as bool
           : null,
-      rappelsMonthlyConnectedClients:
-          nonNegativeInt(data['rappels_monthly_connected_clients']),
-      rappelsMonthlyValidatedPassages:
-          nonNegativeInt(data['rappels_monthly_validated_passages']),
+      rappelsMonthlyConnectedClients: thisMonthOnly(
+        data['rappels_monthly_connected_clients'],
+        data['rappels_monthly_connected_ym'],
+      ),
+      rappelsMonthlyValidatedPassages: thisMonthOnly(
+        data['rappels_monthly_validated_passages'],
+        data['rappels_monthly_validated_ym'],
+      ),
       weeklyNotifSentCount: nonNegativeInt(data['weekly_notif_sent_count']),
       weeklyNotifResetAt: parseTimestamp(data['weekly_notif_reset_at']),
       merchantType: (_str(data['merchant_type']) ?? 'b2c'),
