@@ -219,6 +219,10 @@ class FirestoreClientNotificationRepository
     }
   }
 
+  /// Adds one open to the shop's sent record. Update only: the record can be
+  /// gone (shop deleted) while the client's inbox row remains, and a client
+  /// may never create it (rules deny that). A missing / refused record is
+  /// expected then — logged as info, not reported as an error.
   Future<void> _recordSentNotificationOpen(
     String merchantId,
     String sentNotificationId,
@@ -229,10 +233,27 @@ class FirestoreClientNotificationRepository
           .doc(merchantId)
           .collection('sent_notifications')
           .doc(sentNotificationId)
-          .set(
-            {'open_count': FieldValue.increment(1)},
-            SetOptions(merge: true),
-          );
+          .update({'open_count': FieldValue.increment(1)});
+    } on FirebaseException catch (e, st) {
+      if (e.code == 'not-found' || e.code == 'permission-denied') {
+        LoggerService.logInfo(
+          'recordSentNotificationOpen: sent record unavailable (${e.code})',
+          context: {
+            'merchantId': merchantId,
+            'sentNotificationId': sentNotificationId,
+          },
+        );
+        return;
+      }
+      LoggerService.logError(
+        'recordSentNotificationOpen',
+        error: e,
+        stackTrace: st,
+        context: {
+          'merchantId': merchantId,
+          'sentNotificationId': sentNotificationId,
+        },
+      );
     } catch (e, st) {
       LoggerService.logError(
         'recordSentNotificationOpen',

@@ -239,4 +239,44 @@ void main() {
       expect(snapB.data()?['open_count'], 1);
     });
   });
+
+  // Audit A07 — a shop's sent record can be gone (shop deleted) while its
+  // clients' inbox rows remain. Opening such a row must never CREATE the
+  // shop's record (Firestore denies that for clients, logged as an error).
+  group('A07 linked sent record is gone', () {
+    Future<bool> goneRecordExists() async => (await firestore
+            .collection('merchants')
+            .doc(merchantId)
+            .collection('sent_notifications')
+            .doc('gone')
+            .get())
+        .exists;
+
+    test('A07 markAsRead: inbox row read, no sent record created', () async {
+      await seedInboxNotification(id: 'n1', linkedSentId: 'gone');
+
+      final result = await repo.markAsRead(clientId, 'n1');
+
+      expect(result.isRight, isTrue);
+      expect(await goneRecordExists(), isFalse,
+          reason: 'a client must never create the shop\'s sent record');
+      final inbox = await firestore
+          .collection('users')
+          .doc(clientId)
+          .collection('notifications')
+          .doc('n1')
+          .get();
+      expect(inbox.data()?['is_read'], isTrue);
+    });
+
+    test('A07 markAllAsRead: rows read, no sent record created', () async {
+      await seedInboxNotification(id: 'n1', linkedSentId: 'gone');
+      await seedInboxNotification(id: 'n2', linkedSentId: 'gone');
+
+      final result = await repo.markAllAsRead(clientId);
+
+      expect(result.isRight, isTrue);
+      expect(await goneRecordExists(), isFalse);
+    });
+  });
 }
