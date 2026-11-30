@@ -157,7 +157,9 @@ extension _ProfileAvatarSectionUi on _ProfileAvatarSectionState {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        // Keep the last option above Android's navigation bar.
+        padding: EdgeInsets.fromLTRB(
+            24, 16, 24, 24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

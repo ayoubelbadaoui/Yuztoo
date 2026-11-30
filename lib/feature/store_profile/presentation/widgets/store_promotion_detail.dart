@@ -17,13 +17,15 @@ void showStorePromotionDetail(BuildContext context, Promotion promo) {
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => Container(
+    builder: (sheetCtx) => Container(
       margin: const EdgeInsets.only(top: 80),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SingleChildScrollView(
+        // Keep the last action above Android's navigation bar.
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(sheetCtx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

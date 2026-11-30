@@ -483,7 +483,8 @@ class _AddressField extends StatelessWidget {
           return Container(
             color: Colors.white,
             padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
+              bottom: MediaQuery.of(context).viewInsets.bottom +
+                  MediaQuery.paddingOf(context).bottom,
               top: 16,
               left: 24,
               right: 24,
@@ -1577,7 +1578,8 @@ extension _StorefrontEditProfileScreenUi on _StorefrontEditProfileScreenState {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        padding: EdgeInsets.fromLTRB(
+            24, 16, 24, 24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -94,7 +94,10 @@ class _PartnerInviteSheetState extends ConsumerState<PartnerInviteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    // Keyboard when typing; otherwise Android's navigation bar (useSafeArea
+    // only protects the top). paddingOf is 0 while the keyboard is open.
+    final bottom = MediaQuery.of(context).viewInsets.bottom +
+        MediaQuery.paddingOf(context).bottom;
     return Container(
       margin: const EdgeInsets.only(top: 80),
       padding: EdgeInsets.only(bottom: bottom),

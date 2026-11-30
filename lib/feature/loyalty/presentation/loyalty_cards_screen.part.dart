@@ -1347,8 +1347,9 @@ class _MerchantLoyaltyCard extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      builder: (sheetCtx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            24, 20, 24, 40 + MediaQuery.paddingOf(sheetCtx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

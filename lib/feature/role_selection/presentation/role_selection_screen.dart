@@ -102,7 +102,14 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
         body: SafeArea(
           child: DefaultTextStyle.merge(
             style: const TextStyle(decoration: TextDecoration.none),
-            child: ResponsiveScrollBody(
+            // The login link is pinned under the scrolling content: on a
+            // standard 6.5" Android screen the content is taller than the
+            // view, and the link used to start below the fold, half hidden
+            // above the navigation bar.
+            child: Column(
+              children: [
+                Expanded(
+                  child: ResponsiveScrollBody(
             horizontalPadding: 24,
             verticalPadding: 8,
             child: Column(
@@ -149,22 +156,27 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                           ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                // Both roles share the same "already have account?" link widget
-                LoginLink(
-                  onTap: _selectedRole == UserRole.client
-                      ? _handleClientLogin
-                      : () {
-                          if (widget.onLogin != null) {
-                            widget.onLogin!(_selectedRole);
-                          } else {
-                            widget.onSelectRole(_selectedRole);
-                          }
-                        },
+              ],
+            ),
+                  ),
+                ),
+                // Both roles share the same "already have account?" link.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                  child: LoginLink(
+                    onTap: _selectedRole == UserRole.client
+                        ? _handleClientLogin
+                        : () {
+                            if (widget.onLogin != null) {
+                              widget.onLogin!(_selectedRole);
+                            } else {
+                              widget.onSelectRole(_selectedRole);
+                            }
+                          },
+                  ),
                 ),
               ],
             ),
-          ),
           ),
         ),
       ),

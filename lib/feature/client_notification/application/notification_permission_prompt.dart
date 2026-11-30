@@ -70,6 +70,7 @@ class NotificationPermissionPrompt {
 
       await prefs.setInt(_kOffers, offers + 1);
       await prefs.setInt(_kLastOfferMs, DateTime.now().millisecondsSinceEpoch);
+      if (!context.mounted) return;
 
       final accepted = await showNotificationSoftAskSheet(
         context,
@@ -104,8 +105,11 @@ Future<bool> showNotificationSoftAskSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
+    // useSafeArea only protects the top: keep « Plus tard » above Android's
+    // navigation bar (3-button mode) with the bottom inset.
     builder: (ctx) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      padding: EdgeInsets.fromLTRB(
+          24, 28, 24, 24 + MediaQuery.paddingOf(ctx).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

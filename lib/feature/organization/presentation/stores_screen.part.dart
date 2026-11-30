@@ -555,7 +555,9 @@ Future<T?> _showDarkSheet<T>(BuildContext context, WidgetBuilder builder) =>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: builder,
+      // useSafeArea only protects the top; keep the sheet's last action
+      // above Android's navigation bar.
+      builder: (ctx) => SafeArea(top: false, child: builder(ctx)),
     );
 
 class _ChoiceTile extends StatelessWidget {

@@ -10,7 +10,8 @@ class _CountryCodePickerSheet extends StatefulWidget {
   });
 
   final String selectedCountryCode;
-  final void Function(String countryCode, String countryName, String countryFlag)
+  final void Function(
+          String countryCode, String countryName, String countryFlag)
       onCountrySelected;
   final TextEditingController phoneController;
   final void Function(String) onPhoneNumberUpdate;
@@ -46,7 +47,9 @@ class _CountryCodePickerSheetState extends State<_CountryCodePickerSheet> {
       ),
       child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          // Keyboard while searching, else Android's navigation bar.
+          bottom: MediaQuery.of(context).viewInsets.bottom +
+              MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -219,8 +222,7 @@ class _CountryCodePickerSheetState extends State<_CountryCodePickerSheet> {
                                                 color: isSelected
                                                     ? SignupConstants
                                                         .primaryGold
-                                                    : SignupConstants
-                                                        .textLight,
+                                                    : SignupConstants.textLight,
                                                 fontWeight: isSelected
                                                     ? FontWeight.w600
                                                     : FontWeight.w400,
