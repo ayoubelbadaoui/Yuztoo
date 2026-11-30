@@ -521,9 +521,9 @@ class _MesAvantagesSection extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 24),
         child: _MesAvantagesShell(
           category: cat,
-          child: _LoyaltyTypeEmptyCard(
-            category: cat,
-            forRewards: true,
+          // A failed read, not « Aucun bon pour l'instant ».
+          child: const _EmptyState(
+            message: 'Impossible de charger vos bons pour le moment.',
           ),
         ),
       ),

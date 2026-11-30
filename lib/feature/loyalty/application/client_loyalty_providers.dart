@@ -462,12 +462,10 @@ final availableClientRewardsProvider =
         },
       )
       .toList();
-  List<ClientBon> allBons;
-  try {
-    allBons = await ref.watch(_allClientBonsStreamProvider.future);
-  } catch (_) {
-    allBons = const <ClientBon>[];
-  }
+  // Unreadable bons are an error (« Mes avantages » says so): treated as
+  // « no bon », stored vouchers vanished and the legacy inference below
+  // took over for every store.
+  final allBons = await ref.watch(_allClientBonsStreamProvider.future);
   final progresses = await Future.wait(progressFutures);
   final now = DateTime.now();
   // Group active bons by (merchantId, kind) for O(1) lookup. We
