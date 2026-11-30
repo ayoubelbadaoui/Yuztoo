@@ -112,10 +112,17 @@ extension _ClientProfileScreenUi on _ClientProfileScreenState {
                               final messenger = ScaffoldMessenger.of(context);
                               final url =
                                   Uri.parse('https://yuztoo.web.app/aide');
-                              if (await canLaunchUrl(url)) {
-                                await launchUrl(url,
+                              // No canLaunchUrl gate: on Android 11+ it
+                              // answers false for https without a manifest
+                              // <queries> entry, although launching works.
+                              bool opened;
+                              try {
+                                opened = await launchUrl(url,
                                     mode: LaunchMode.externalApplication);
-                              } else {
+                              } catch (_) {
+                                opened = false;
+                              }
+                              if (!opened) {
                                 messenger.showSnackBar(
                                   SnackBar(
                                     content: Text(
