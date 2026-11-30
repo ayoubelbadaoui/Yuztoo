@@ -161,12 +161,15 @@ Future<ClientHomeFeed> _buildClientHomeFeed({
   final merchantsResult = await merchantRepo.getMerchantsByIds(followedIds);
   // Copy into a growable list: the feed sorts and inserts the own-merchant
   // tile below, and the repository may hand back an unmodifiable list.
+  // A failed read is an error, not an empty carnet: « Suivez des
+  // commerces… » would be wrong for a client who follows shops. The home
+  // screen shows « Impossible de charger votre carnet » + retry instead.
   final merchants = merchantsResult.fold((failure) {
     LoggerService.logError(
       'Client home feed: getMerchantsByIds failed',
       context: {'failure': failure.toString(), 'requested': followedIds.length},
     );
-    return <Merchant>[];
+    throw failure;
   }, (list) => List<Merchant>.of(list));
 
   if (followedIds.isNotEmpty && merchants.isEmpty) {
@@ -263,7 +266,9 @@ final clientHomeFeedProvider = StreamProvider<ClientHomeFeed>((ref) {
         error: e,
         stackTrace: st,
       );
-      return _kEmptyClientHomeFeed;
+      // Surface it: the screen keeps the last carnet if it had one, else
+      // shows its error state with « Réessayer ».
+      rethrow;
     }
   });
 });
