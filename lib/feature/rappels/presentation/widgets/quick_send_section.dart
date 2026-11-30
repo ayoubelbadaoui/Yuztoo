@@ -9,6 +9,7 @@ import '../../../merchant/domain/notification_quota_policy.dart';
 import '../../application/personal_birthday_broadcast_detector.dart';
 import '../../domain/entities/scheduled_notification.dart';
 import '../../domain/entities/sent_notification.dart';
+import '../../application/scheduled_notifications_providers.dart';
 import '../../infrastructure/scheduled_notification_repository_provider.dart';
 import 'notification_templates_widgets.dart';
 import 'rappels_section_header.dart';

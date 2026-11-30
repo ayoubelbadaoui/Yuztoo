@@ -8,6 +8,7 @@ import '../../../core/shared/widgets/back_button.dart';
 import '../../../core/shared/widgets/snackbar.dart';
 import '../../merchant/application/providers.dart' as merchant_providers;
 import '../domain/entities/scheduled_notification.dart';
+import '../application/scheduled_notifications_providers.dart';
 import '../infrastructure/scheduled_notification_repository_provider.dart';
 
 /// Top-level access point for the merchant's pending scheduled
@@ -70,7 +71,6 @@ class _ScheduledNotificationsScreenState
             .valueOrNull
             ?.id ??
         '';
-    final repo = ref.watch(scheduledNotificationRepositoryProvider);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: MerchantColors.bgHeader,
@@ -92,25 +92,24 @@ class _ScheduledNotificationsScreenState
               Expanded(
                 child: merchantId.isEmpty
                     ? _emptyMerchant()
-                    : StreamBuilder<List<ScheduledNotification>>(
-                        stream: repo.watchAll(merchantId),
-                        builder: (context, snap) {
-                          if (snap.connectionState == ConnectionState.waiting &&
-                              !snap.hasData) {
-                            return const Center(
-                              child: CircularProgressIndicator(
-                                color: MerchantColors.gold,
-                                strokeWidth: 2,
-                              ),
-                            );
-                          }
+                    : ref
+                        .watch(scheduledNotificationsProvider(merchantId))
+                        .when(
+                        skipLoadingOnReload: true,
+                        loading: () => const Center(
+                          child: CircularProgressIndicator(
+                            color: MerchantColors.gold,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                        error: (_, __) => _loadError(merchantId),
+                        data: (all) {
                           // Pending entries only — sent / cancelled /
                           // failed live in the repo for audit but the
                           // merchant-facing screen is about WHAT'S
                           // STILL COMING.
-                          final pending = (snap.data ?? const [])
-                              .where((s) => s.isPending)
-                              .toList();
+                          final pending =
+                              all.where((s) => s.isPending).toList();
                           if (pending.isEmpty) return _emptyState();
                           return ListView.separated(
                             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -125,6 +124,41 @@ class _ScheduledNotificationsScreenState
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _loadError(String merchantId) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Impossible de charger les notifications programmées',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: MerchantColors.textWhite,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () =>
+                  ref.invalidate(scheduledNotificationsProvider(merchantId)),
+              child: Text(
+                'Réessayer',
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: MerchantColors.gold,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

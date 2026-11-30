@@ -362,12 +362,13 @@ extension _QuickSendSectionUi on _QuickSendSectionState {
   }
 
   Widget _buildPendingScheduledList(BuildContext context) {
-    final repo = ref.watch(scheduledNotificationRepositoryProvider);
-    return StreamBuilder<List<ScheduledNotification>>(
-      stream: repo.watchAll(widget.merchantId),
-      builder: (context, snap) {
-        if (snap.hasError) return const SizedBox.shrink();
-        final all = snap.data ?? const <ScheduledNotification>[];
+    final scheduledAsync =
+        ref.watch(scheduledNotificationsProvider(widget.merchantId));
+    return Builder(
+      builder: (context) {
+        if (scheduledAsync.hasError) return const SizedBox.shrink();
+        final all =
+            scheduledAsync.valueOrNull ?? const <ScheduledNotification>[];
         // Only pending entries get UI surface here. Sent/cancelled/failed
         // entries are deliberately hidden — a future "historique
         // programmation" tab would surface them.
