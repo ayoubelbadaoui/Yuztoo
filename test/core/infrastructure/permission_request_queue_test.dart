@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_yuztoo/core/infrastructure/permission_request_queue.dart';
 
@@ -36,5 +37,34 @@ void main() {
 
     await expectLater(failing, throwsStateError);
     expect(await next, 'ok');
+  });
+
+  // Audit A13: a prompt that never completes (OS dialog dismissed oddly,
+  // plugin stuck) blocked every later permission request for the session.
+  test('A13 a hung request does not block the queue forever', () {
+    fakeAsync((async) {
+      PermissionRequestQueue.resetForTest();
+      final hung = Completer<String>();
+      String? lateResult;
+      PermissionRequestQueue.run(() => hung.future)
+          .then((v) => lateResult = v);
+      var nextStarted = false;
+      PermissionRequestQueue.run(() async {
+        nextStarted = true;
+        return 'next';
+      });
+
+      async.elapse(const Duration(seconds: 30));
+      expect(nextStarted, isFalse, reason: 'a real prompt may take a while');
+
+      async.elapse(PermissionRequestQueue.maxWait);
+      expect(nextStarted, isTrue,
+          reason: 'the queue must move on after maxWait');
+
+      // The caller of the hung request still gets its answer if it comes.
+      hung.complete('granted');
+      async.flushMicrotasks();
+      expect(lateResult, 'granted');
+    });
   });
 }
