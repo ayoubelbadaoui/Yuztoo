@@ -980,23 +980,18 @@ async function adjustMerchantPublicFollowersCount(
 ): Promise<void> {
   const ref = db.collection("merchants").doc(merchantId);
   try {
-    if (delta === 1) {
-      await ref.set(
-        { public_followers_count: admin.firestore.FieldValue.increment(1) },
-        { merge: true }
-      );
-    } else {
-      await db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists) return;
-        const raw = snap.data()?.public_followers_count;
-        const cur =
-          typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
-        tx.update(ref, {
-          public_followers_count: Math.max(0, cur - 1),
-        });
+    // Never create the shop: a follow of an unknown / deleted shop id used
+    // set(merge: true) on +1, leaving a "ghost" merchants/{id} that held
+    // only public_followers_count (audit A08).
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return;
+      const raw = snap.data()?.public_followers_count;
+      const cur = typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
+      tx.update(ref, {
+        public_followers_count: Math.max(0, cur + delta),
       });
-    }
+    });
   } catch (e) {
     functions.logger.warn("adjustMerchantPublicFollowersCount failed", {
       merchantId,
