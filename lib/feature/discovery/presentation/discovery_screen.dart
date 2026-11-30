@@ -54,13 +54,69 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     // Fresh catalog when opening Découvrir (new merchants / city updates).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.invalidate(discoveryCityMerchantsProvider);
-      ref.invalidate(discoveryAllActiveMerchantsProvider);
-      ref.invalidate(discoveryArtisteMerchantsProvider);
-      ref.invalidate(discoveryRecommendedMerchantsProvider);
-      ref.invalidate(discoveryFollowedMerchantsProvider);
-      ref.invalidate(discoveryMerchantsProvider);
+      _reloadCatalog();
     });
+  }
+
+  /// Re-reads every Découvrir list (on open and on « Réessayer »).
+  void _reloadCatalog() {
+    ref.invalidate(discoveryCityMerchantsProvider);
+    ref.invalidate(discoveryAllActiveMerchantsProvider);
+    ref.invalidate(discoveryArtisteMerchantsProvider);
+    ref.invalidate(discoveryRecommendedMerchantsProvider);
+    ref.invalidate(discoveryFollowedMerchantsProvider);
+    ref.invalidate(discoveryMerchantsProvider);
+  }
+
+  /// A failed read used to render as an empty catalog (« no shop around
+  /// you »). Say what happened and offer to retry.
+  Widget _buildLoadError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              color: MerchantColors.gold.withValues(alpha: 0.5),
+              size: 36,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Impossible de charger les commerces',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Vérifiez votre connexion puis réessayez.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                color: MerchantColors.textGrey,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: _reloadCatalog,
+              child: Text(
+                'Réessayer',
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: MerchantColors.gold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -174,12 +230,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                           ),
                         ),
                       ),
-                      error: (_, __) => _buildContent(
-                        context,
-                        [],
-                        const <String>{},
-                        const <String>{},
-                      ),
+                      error: (_, __) => _buildLoadError(),
                     ),
             ),
           ],

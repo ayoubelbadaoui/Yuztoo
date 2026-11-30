@@ -45,7 +45,8 @@ final discoveryCityMerchantsProvider =
 
   if (userId == null) {
     final result = await repo.listMerchants(limit: 50);
-    merchants = result.fold((failure) => <Merchant>[], (list) => list);
+    // Guests too: a failed read is an error, not an empty catalog.
+    merchants = result.fold((failure) => throw failure, (list) => list);
   } else {
     final connectedCities = await ref.watch(
       auth_providers.connectedCitiesProvider(userId).future,
@@ -69,7 +70,9 @@ final discoveryCityMerchantsProvider =
 
     if (cities.isEmpty) {
       final result = await repo.listMerchants(limit: 50);
-      merchants = result.fold((failure) => <Merchant>[], (list) => list);
+      // A failed read is an error (Découvrir shows « Réessayer »), not
+      // « no shop around you ».
+      merchants = result.fold((failure) => throw failure, (list) => list);
     } else {
       final knownMetadata = await ref.watch(
         auth_providers.connectedCitiesMetadataProvider(userId).future,
@@ -93,7 +96,7 @@ final discoveryCityMerchantsProvider =
       // Same-name commune in another département (Héricourt 62 for a
       // Héricourt 70 client): drop it when both sides say so.
       merchants = result
-          .fold((failure) => <Merchant>[], (list) => list)
+          .fold<List<Merchant>>((failure) => throw failure, (list) => list)
           .where((m) => area.allowsShop(city: m.city, commune: m.commune))
           .toList();
     }
