@@ -44,7 +44,8 @@ class _MerchantIdentityEditScreenState
   final _phoneCtrl = TextEditingController();
 
   DateTime? _selectedDob;
-  bool _seeded = false;
+  bool _seededPersonal = false;
+  bool _seededShop = false;
   bool _saving = false;
 
   @override
@@ -57,16 +58,21 @@ class _MerchantIdentityEditScreenState
     super.dispose();
   }
 
-  // ── seed once Firestore data is available ──────────────────────────────────
+  // ── seed each part once its own data is available ─────────────────────────
+  // Seeding both at once, as soon as EITHER had loaded, left the names empty
+  // for good when the shop arrived before the profile (audit A18).
   void _seed(UserProfileBasics? basics, Merchant? merchant) {
-    if (_seeded) return;
-    if (basics == null && merchant == null) return;
-    _seeded = true;
-    _firstNameCtrl.text = basics?.firstName ?? '';
-    _lastNameCtrl.text = basics?.lastName ?? '';
-    _selectedDob = basics?.dateOfBirth;
-    _displayNameCtrl.text = merchant?.displayName ?? merchant?.name ?? '';
-    _phoneCtrl.text = merchant?.phone ?? '';
+    if (!_seededPersonal && basics != null) {
+      _seededPersonal = true;
+      _firstNameCtrl.text = basics.firstName ?? '';
+      _lastNameCtrl.text = basics.lastName ?? '';
+      _selectedDob = basics.dateOfBirth;
+    }
+    if (!_seededShop && merchant != null) {
+      _seededShop = true;
+      _displayNameCtrl.text = merchant.displayName ?? merchant.name;
+      _phoneCtrl.text = merchant.phone;
+    }
   }
 
   // ── DOB picker ─────────────────────────────────────────────────────────────
