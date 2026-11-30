@@ -59,8 +59,19 @@ class SendMerchantNotification {
               'Vous n\'êtes pas autorisé à envoyer des notifications pour ce commerce.'));
     }
 
-    // 1. Get all follower IDs.
+    // 1. Get all follower IDs. A failed lookup is a failure — never
+    // « envoyée à 0 client »: nothing was checked, nothing is written.
     final followersResult = await _followedRepo.getFollowerIds(merchantId);
+    if (followersResult.isLeft) {
+      LoggerService.logError(
+        'SendMerchantNotification: follower lookup failed — nothing sent',
+        error: followersResult.fold((f) => f.message, (_) => ''),
+        context: {'merchantId': merchantId},
+      );
+      return const Left(UnexpectedFailure(
+          message: 'Liste des abonnés indisponible — notification non '
+              'envoyée. Réessayez dans un instant.'));
+    }
     var targetIds = followersResult.fold((_) => <String>[], (ids) => ids);
     if (targetIds.isEmpty) return const Right(0);
 

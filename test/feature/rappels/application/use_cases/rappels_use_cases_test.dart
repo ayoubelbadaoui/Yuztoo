@@ -510,7 +510,10 @@ void main() {
       expect(sentNotifRepo.lastCreated!.text, 'Offre spéciale');
     });
 
-    test('follower repo failure returns Right(0) gracefully', () async {
+    // Release cleanup: a failed follower read used to return Right(0) —
+    // shown to the merchant as « envoyée à 0 client » although nothing was
+    // checked. It is a failure, with nothing written.
+    test('MSG-1 follower lookup failure → Left, zero writes', () async {
       followedRepo = _FakeFollowedRepo(shouldFail: true);
       useCase = SendMerchantNotification(
         followedRepo: followedRepo,
@@ -526,8 +529,8 @@ void main() {
         audience: 'Tous mes clients',
         callerUid: 'caller_m1',
       );
-      // When follower fetch fails, use case treats it as 0 followers.
-      expect(result.fold((_) => -1, (n) => n), 0);
+      expect(result.isLeft, isTrue,
+          reason: 'a failed lookup is not « sent to 0 clients »');
       expect(clientNotifRepo.createCallCount, 0);
     });
 
