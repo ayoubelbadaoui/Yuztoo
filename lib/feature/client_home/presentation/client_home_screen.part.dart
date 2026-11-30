@@ -31,7 +31,7 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
       child: Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          'Tous les commerces que tu aimes au même endroit',
+          'Tous les commerces que vous aimez au même endroit',
           style: GoogleFonts.outfit(
             fontSize: 13,
             color: MerchantColors.textGrey,
@@ -202,7 +202,7 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
             ),
             const SizedBox(height: 12),
             Text(
-              'Impossible de charger ton carnet',
+              'Impossible de charger votre carnet',
               style: GoogleFonts.outfit(
                 fontSize: 14,
                 color: MerchantColors.textGrey,
@@ -288,7 +288,7 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Scanne un QR code ou découvre des commerces.',
+                  'Scannez un QR code ou découvrez des commerces.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.outfit(
                     fontSize: 13,
@@ -399,6 +399,8 @@ extension _ClientHomeScreenUi on ClientHomeScreen {
                   letterSpacing: 0.5,
                 ),
               ),
+              // Nothing to show « all » of when the list is empty.
+              if (promotions.isNotEmpty)
               TextButton(
                 onPressed: () => onNavigate('discovery'),
                 child: Text(

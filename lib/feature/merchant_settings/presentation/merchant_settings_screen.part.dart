@@ -101,7 +101,7 @@ extension _MerchantSettingsScreenUi on _MerchantSettingsScreenState {
                 navOnly: true,
               ),
               ServiceToggle(
-                label: 'Notifications automatique',
+                label: 'Notifications automatiques',
                 value: notifications,
                 onChanged: _setNotificationsAuto,
               ),
@@ -355,8 +355,7 @@ extension _MerchantSettingsScreenUi on _MerchantSettingsScreenState {
           ),
         ),
         const SizedBox(height: 20),
-        Text(
-          'Version 1.0.0 · Yuztoo',
+        AppVersionLabel(
           style: GoogleFonts.outfit(
             fontSize: 12,
             color: MerchantColors.textGrey.withValues(alpha: 0.5),

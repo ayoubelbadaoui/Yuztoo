@@ -105,7 +105,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get home => 'Accueil';
 
   @override
-  String get discovery => 'Découverte';
+  String get discovery => 'Découvrir';
 
   @override
   String get loyalty => 'Fidélité';

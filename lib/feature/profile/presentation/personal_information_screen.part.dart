@@ -899,7 +899,7 @@ extension _PersonalInformationUi on _PersonalInformationScreenState {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Ajoute ta date de naissance pour recevoir des surprises le jour J 🎂',
+                    'Ajoutez votre date de naissance pour recevoir des surprises le jour J 🎂',
                     style: GoogleFonts.outfit(
                       fontSize: 12,
                       color: MerchantColors.textGrey,
@@ -930,7 +930,7 @@ extension _PersonalInformationUi on _PersonalInformationScreenState {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Ajoute une photo de profil pour compléter à 100\u202f%',
+                    'Ajoutez une photo de profil pour compléter à 100\u202f%',
                     style: GoogleFonts.outfit(
                       fontSize: 12,
                       color: MerchantColors.textGrey,
