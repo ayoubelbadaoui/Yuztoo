@@ -39,9 +39,9 @@ extension _NotificationsScreenUi on _NotificationsScreenState {
                         data: (list) => list.isEmpty
                             ? yuztooRefreshableEmpty(_buildEmpty(context))
                             : _buildList(list),
-                        loading: () => yuztooRefreshableEmpty(_buildShimmer()),
-                        error: (_, __) =>
-                            yuztooRefreshableEmpty(_buildEmpty(context)),
+                        loading: () => _buildShimmer(),
+                        error: (_, __) => yuztooRefreshableEmpty(
+                            _buildLoadError('Impossible de charger vos alertes')),
                       )
                     : isGuest
                         ? yuztooRefreshableEmpty(_buildGuestLocked(context))
@@ -173,14 +173,9 @@ extension _NotificationsScreenUi on _NotificationsScreenState {
       cityMerchantsAsync.valueOrNull ?? const <Merchant>[],
     );
     return promosAsync.when(
-      loading: () => yuztooRefreshableEmpty(_buildShimmer()),
+      loading: () => _buildShimmer(),
       error: (_, __) => yuztooRefreshableEmpty(
-        _buildPromoEmpty(
-          context,
-          title: 'Aucune promotion dans votre ville',
-          subtitle:
-              'Les offres actives des commerces de votre ville apparaîtront ici.',
-        ),
+        _buildLoadError('Impossible de charger les promotions'),
       ),
       data: (promos) {
         if (promos.isEmpty) {
@@ -195,7 +190,7 @@ extension _NotificationsScreenUi on _NotificationsScreenState {
         }
         // Avoid first-frame cards without commerce names while merchants load.
         if (cityMerchantsAsync.isLoading && merchantsById.isEmpty) {
-          return yuztooRefreshableEmpty(_buildShimmer());
+          return _buildShimmer();
         }
         return _buildGroupedPromoList(
           context,
@@ -213,14 +208,9 @@ extension _NotificationsScreenUi on _NotificationsScreenState {
       homeMerchantsAsync.valueOrNull ?? const <Merchant>[],
     );
     return promosAsync.when(
-      loading: () => yuztooRefreshableEmpty(_buildShimmer()),
+      loading: () => _buildShimmer(),
       error: (_, __) => yuztooRefreshableEmpty(
-        _buildPromoEmpty(
-          context,
-          title: 'Aucune promotion active',
-          subtitle:
-              'Les promotions des commerces que vous suivez apparaîtront ici.',
-        ),
+        _buildLoadError('Impossible de charger les promotions'),
       ),
       data: (promos) {
         if (promos.isEmpty) {
@@ -234,7 +224,7 @@ extension _NotificationsScreenUi on _NotificationsScreenState {
           );
         }
         if (homeMerchantsAsync.isLoading && merchantsById.isEmpty) {
-          return yuztooRefreshableEmpty(_buildShimmer());
+          return _buildShimmer();
         }
         return _buildGroupedPromoList(
           context,
@@ -934,8 +924,63 @@ extension _NotificationsScreenUi on _NotificationsScreenState {
 
   // ── Shimmer loading ─────────────────────────────────────────────────────────
 
+  /// A failed read, said as such — never shown as « nothing here ».
+  Widget _buildLoadError(String title) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              color: MerchantColors.gold.withValues(alpha: 0.5),
+              size: 36,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: MerchantColors.textWhite,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Vérifiez votre connexion puis réessayez.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                color: MerchantColors.textGrey,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: () => unawaited(_onPullRefresh()),
+              child: Text(
+                'Réessayer',
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: MerchantColors.gold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Scrollable on its own (pull-to-refresh works while loading): a list
+  // cannot sit in [yuztooRefreshableEmpty], which measures its child.
   Widget _buildShimmer() {
     return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       itemCount: 5,
       itemBuilder: (_, i) => Padding(

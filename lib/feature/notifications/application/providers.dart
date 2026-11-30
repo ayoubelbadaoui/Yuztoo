@@ -26,9 +26,15 @@ final clientCityPromotionsProvider =
     merchantIds.map(promoRepo.listByMerchantId),
   );
 
+  // One shop failing must not hide the others; every read failing is an
+  // error (the tab offers « Réessayer »), not « no promotion in your city ».
   final allPromos = <Promotion>[];
+  Object? firstFailure;
   for (final result in results) {
-    result.fold((_) => null, allPromos.addAll);
+    result.fold((f) => firstFailure ??= f, allPromos.addAll);
+  }
+  if (firstFailure != null && results.every((r) => r.isLeft)) {
+    throw firstFailure!;
   }
 
   final now = DateTime.now();
