@@ -140,11 +140,23 @@ export async function signUpWithPassword(
   }
 }
 
+/**
+ * Logs out everywhere when the server answers. When it does not (offline,
+ * expired token), supabase-js keeps the session in storage — so a reload
+ * would log the person straight back in. We then drop it locally: this
+ * screen is always signed out after « Déconnexion ».
+ */
 export async function signOut(): Promise<Result<null>> {
+  persistActiveWorkspace(null)
   try {
     const { error } = await supabase.auth.signOut()
+    if (!error) return { data: null, error: null }
+  } catch {
+    // Same fallback as an error answer.
+  }
+  try {
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) throw error
-    persistActiveWorkspace(null)
     return { data: null, error: null }
   } catch (error) {
     return { data: null, error: toError(error) }

@@ -1,5 +1,6 @@
 import { getConfig } from '../_shared/config.ts'
 import { jsonResponse, withCors } from '../_shared/cors.ts'
+import { isUuid, safeReturnPath } from '../_shared/guards.ts'
 import { createAdminClient } from '../_shared/supabase.ts'
 
 const GRAPH_VERSION = 'v22.0'
@@ -192,23 +193,27 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ ok: false, error: 'Meta OAuth is not configured' }, 500)
     }
 
-    const body = (await req.json()) as { code?: string; state?: string }
-    if (!body.code || !body.state) {
+    const body = (await req.json().catch(() => ({}))) as {
+      code?: string
+      state?: string
+    }
+    if (!body.code || !isUuid(body.state)) {
       return jsonResponse({ ok: false, error: 'Missing code or state' }, 400)
     }
 
+    // Delete-and-return in one statement: a replayed or double-submitted
+    // state finds nothing, so one OAuth run is processed once.
     const admin = createAdminClient()
     const { data: stateRow } = await admin
       .from('meta_oauth_states')
-      .select('id, workspace_id, user_id, return_to, expires_at, app_origin')
+      .delete()
       .eq('id', body.state)
+      .select('id, workspace_id, user_id, return_to, expires_at, app_origin')
       .maybeSingle()
 
     if (!stateRow || new Date(stateRow.expires_at) < new Date()) {
       return jsonResponse({ ok: false, error: 'OAuth session expired' }, 400)
     }
-
-    await admin.from('meta_oauth_states').delete().eq('id', body.state)
 
     // Must match the redirect_uri used in meta-oauth-start (prod or localhost).
     const redirectUri = stateRow.app_origin
@@ -304,7 +309,7 @@ async function handle(req: Request): Promise<Response> {
           expiresAt,
           userId: stateRow.user_id,
           accessToken: page.access_token,
-        metaUserId,
+          metaUserId,
           followers: ig.followers_count ?? 0,
           pictureUrl: ig.profile_picture_url ?? null,
           subscribed,
@@ -315,9 +320,13 @@ async function handle(req: Request): Promise<Response> {
 
     return jsonResponse({
       ok: true,
-      returnTo: stripReconnect(stateRow.return_to || '/?page=channels'),
+      returnTo: safeReturnPath(
+        stripReconnect(stateRow.return_to || '/?page=channels'),
+        '/?page=channels',
+      ),
     })
-  } catch {
+  } catch (error) {
+    console.error('meta-oauth-complete', String(error))
     return jsonResponse({ ok: false, error: 'OAuth complete failed' }, 500)
   }
 }

@@ -20,7 +20,11 @@ function viewFromUrl(): CmsViewId {
   return 'dashboard'
 }
 
-export function CmsApp() {
+type Props = {
+  onLogout: () => void
+}
+
+export function CmsApp({ onLogout }: Props) {
   const [activeId, setActiveId] = useState<CmsViewId>(viewFromUrl)
 
   useEffect(() => {
@@ -48,7 +52,11 @@ export function CmsApp() {
   }, [activeId])
 
   return (
-    <CmsAppShell activeId={activeId} onSelect={setActiveId}>
+    <CmsAppShell
+      activeId={activeId}
+      onSelect={setActiveId}
+      onLogout={onLogout}
+    >
       {activeId === 'dashboard' ? (
         <CmsDashboardPage onOpenView={setActiveId} />
       ) : activeId === 'stores' ? (

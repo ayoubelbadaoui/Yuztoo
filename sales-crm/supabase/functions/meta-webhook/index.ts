@@ -1,4 +1,5 @@
 import { getConfig } from '../_shared/config.ts'
+import { safeEqual } from '../_shared/guards.ts'
 import { createAdminClient } from '../_shared/supabase.ts'
 
 const GRAPH_VERSION = 'v22.0'
@@ -25,7 +26,8 @@ async function verifySignature(
   const digest = Array.from(new Uint8Array(mac))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
-  return digest === expected
+  // Constant time: `===` leaks how many leading characters matched.
+  return safeEqual(digest, expected.toLowerCase())
 }
 
 type MessagingEvent = {
@@ -76,7 +78,7 @@ async function fetchPeerName(
       `https://graph.facebook.com/${GRAPH_VERSION}/${peerId}?fields=${PROFILE_FIELDS[platform]}`,
       { headers: { Authorization: `Bearer ${cred.access_token}` } },
     )
-    const json = await res.json()
+    const json = await res.json().catch(() => ({}))
     if (!res.ok) {
       console.warn('meta-webhook: profile lookup failed', {
         platform,

@@ -23,7 +23,7 @@ export async function graphPost<T>(
     },
     body: JSON.stringify(body),
   })
-  const json = await res.json()
+  const json = await res.json().catch(() => ({}))
   if (!res.ok) {
     return {
       ok: false,
@@ -39,7 +39,7 @@ async function waitIgContainer(containerId: string, token: string) {
       `https://graph.facebook.com/${GRAPH_VERSION}/${containerId}?fields=status_code`,
       { headers: { Authorization: `Bearer ${token}` } },
     )
-    const json = await res.json()
+    const json = await res.json().catch(() => ({}))
     const code = json?.status_code as string | undefined
     if (code === 'FINISHED') return true
     if (code === 'ERROR' || code === 'EXPIRED') return false
@@ -269,9 +269,14 @@ export type PublishChannelResult = {
   permalink: string | null
 }
 
+/**
+ * `workspaceId` is the post's workspace: targets and jobs are written by
+ * clients, so a channel id from another workspace must never be used.
+ */
 export async function publishToChannel(
   admin: SupabaseClient,
   input: {
+    workspaceId: string
     channelId: string
     caption: string
     linkUrl: string | null
@@ -284,6 +289,7 @@ export async function publishToChannel(
     .from('marketing_channels')
     .select('id, kind, meta_page_id, meta_ig_id, status')
     .eq('id', input.channelId)
+    .eq('workspace_id', input.workspaceId)
     .maybeSingle()
 
   const { data: cred } = await admin
@@ -348,12 +354,18 @@ export async function publishToChannel(
     if (input.format === 'story') {
       permalink = `https://www.facebook.com/stories/${metaId}`
     } else {
-      const res = await fetch(
-        `https://graph.facebook.com/${GRAPH_VERSION}/${metaId}?fields=permalink_url`,
-        { headers: { Authorization: `Bearer ${cred.access_token}` } },
-      )
-      const json = await res.json()
-      permalink = json?.permalink_url ?? null
+      // The post is live: a failed lookup must not turn it into an error
+      // (the job would then be retried and published twice).
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/${GRAPH_VERSION}/${metaId}?fields=permalink_url`,
+          { headers: { Authorization: `Bearer ${cred.access_token}` } },
+        )
+        const json = await res.json().catch(() => ({}))
+        permalink = json?.permalink_url ?? null
+      } catch {
+        permalink = null
+      }
     }
   }
 
@@ -372,6 +384,8 @@ export async function finalizePostStatus(
   postId: string,
   published: number,
   failed: number,
+  /** false when the counts describe earlier publishes, not this call. */
+  stampPublishedAt = published > 0,
 ) {
   const [{ count: pendingRuns }, { count: openJobs }] = await Promise.all([
     admin
@@ -402,11 +416,146 @@ export async function finalizePostStatus(
     .from('marketing_posts')
     .update({
       status,
-      published_at: published > 0 ? new Date().toISOString() : null,
+      // A failed retry must not erase when the post first went live.
+      ...(stampPublishedAt ? { published_at: new Date().toISOString() } : {}),
       recurrence_active: stillOpen,
       updated_at: new Date().toISOString(),
     })
     .eq('id', postId)
 
   return status
+}
+
+/* ------------------------------------------------------------------ queue */
+
+/**
+ * The cron worker (every minute) and « Publier maintenant » both read the
+ * same jobs. A job is published only by whoever flips it to `running`
+ * first: the UPDATE … WHERE status = 'pending' is atomic per row.
+ */
+export async function claimJob(
+  admin: SupabaseClient,
+  jobId: string,
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from('marketing_publish_jobs')
+    .update({ status: 'running', updated_at: new Date().toISOString() })
+    .eq('id', jobId)
+    .eq('status', 'pending')
+    .select('id')
+  return !error && (data?.length ?? 0) > 0
+}
+
+/**
+ * « Publier maintenant » / « Relancer » on one run: claims its waiting and
+ * failed jobs. `total` 0 means the post predates the queue (no jobs).
+ */
+export async function claimRunJobs(
+  admin: SupabaseClient,
+  runId: string,
+): Promise<{ total: number; claimed: Map<string, string> }> {
+  const { count } = await admin
+    .from('marketing_publish_jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('run_id', runId)
+  const { data } = await admin
+    .from('marketing_publish_jobs')
+    .update({ status: 'running', updated_at: new Date().toISOString() })
+    .eq('run_id', runId)
+    .in('status', ['pending', 'failed'])
+    .select('id, channel_id')
+  const claimed = new Map<string, string>()
+  for (const row of data ?? []) {
+    claimed.set(row.channel_id as string, row.id as string)
+  }
+  return { total: count ?? 0, claimed }
+}
+
+/** Run status from its jobs, so a retry of one channel keeps « Partielle ». */
+export async function settleRun(
+  admin: SupabaseClient,
+  runId: string,
+): Promise<string | null> {
+  const { data } = await admin
+    .from('marketing_publish_jobs')
+    .select('status')
+    .eq('run_id', runId)
+  const statuses = (data ?? []).map((row) => row.status as string)
+  if (statuses.length === 0) return null
+
+  const open = statuses.some((s) => s === 'pending' || s === 'running')
+  const done = statuses.some((s) => s === 'done')
+  const failed = statuses.some((s) => s === 'failed')
+  const status = open
+    ? 'publishing'
+    : done && failed
+      ? 'partial'
+      : done
+        ? 'published'
+        : failed
+          ? 'failed'
+          : 'cancelled'
+
+  await admin
+    .from('marketing_post_runs')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', runId)
+  return status
+}
+
+/** Longer than any Edge invocation can live (wall clock ≤ 400 s). */
+const STALE_RUNNING_MS = 15 * 60_000
+
+export const INTERRUPTED_ERROR =
+  'Publication interrompue : vérifiez sur Meta avant de relancer.'
+
+/**
+ * A worker killed mid-run leaves jobs `running` forever. They are failed,
+ * not retried: Meta may already show the post, and a retry would post it
+ * twice. « Relancer » stays available once checked.
+ */
+export async function failStaleJobs(admin: SupabaseClient): Promise<number> {
+  const cutoff = new Date(Date.now() - STALE_RUNNING_MS).toISOString()
+  const { data } = await admin
+    .from('marketing_publish_jobs')
+    .update({
+      status: 'failed',
+      last_error: INTERRUPTED_ERROR,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('status', 'running')
+    .lt('updated_at', cutoff)
+    .select('post_id, run_id, channel_id')
+
+  const rows = data ?? []
+  for (const row of rows) {
+    await admin
+      .from('marketing_post_targets')
+      .update({
+        status: 'failed',
+        error: INTERRUPTED_ERROR,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('post_id', row.post_id)
+      .eq('channel_id', row.channel_id)
+      .eq('status', 'pending')
+  }
+  const runIds = new Set(rows.map((row) => row.run_id as string | null).filter(Boolean))
+  for (const runId of runIds) await settleRun(admin, runId as string)
+  const postIds = new Set(rows.map((row) => row.post_id as string))
+  for (const postId of postIds) {
+    const { data: targets } = await admin
+      .from('marketing_post_targets')
+      .select('status')
+      .eq('post_id', postId)
+    const statuses = (targets ?? []).map((target) => target.status as string)
+    await finalizePostStatus(
+      admin,
+      postId,
+      statuses.filter((status) => status === 'published').length,
+      statuses.filter((status) => status === 'failed').length,
+      false,
+    )
+  }
+  return rows.length
 }

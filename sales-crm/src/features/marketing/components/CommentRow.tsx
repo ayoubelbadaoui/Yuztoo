@@ -54,21 +54,28 @@ export function CommentRow({
         </p>
 
         <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => void onToggleLike(comment)}
-            className={`flex h-7 items-center gap-1 rounded-md px-2 text-[11px] transition-colors disabled:opacity-40 ${
-              comment.likedByPage
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-            }`}
-          >
-            <Heart
-              className={`size-3.5 ${comment.likedByPage ? 'fill-current' : ''}`}
-            />
-            {comment.likeCount > 0 ? comment.likeCount : 'J’aime'}
-          </button>
+          {comment.canLike ? (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void onToggleLike(comment)}
+              className={`flex h-7 items-center gap-1 rounded-md px-2 text-[11px] transition-colors disabled:opacity-40 ${
+                comment.likedByPage
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              <Heart
+                className={`size-3.5 ${comment.likedByPage ? 'fill-current' : ''}`}
+              />
+              {comment.likeCount > 0 ? comment.likeCount : 'J’aime'}
+            </button>
+          ) : comment.likeCount > 0 ? (
+            <span className="flex h-7 items-center gap-1 px-2 text-[11px] text-muted-foreground">
+              <Heart className="size-3.5" />
+              {comment.likeCount}
+            </span>
+          ) : null}
 
           {comment.canReply && (
             <button

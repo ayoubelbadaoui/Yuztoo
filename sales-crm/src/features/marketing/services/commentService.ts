@@ -13,6 +13,7 @@ type EdgeComment = {
   replyCount: number
   canReply: boolean
   canDelete: boolean
+  canLike?: boolean
   likedByPage: boolean
   isHidden: boolean
   parentId: string | null
@@ -30,6 +31,8 @@ function mapComment(row: EdgeComment): PostComment {
     replyCount: row.replyCount,
     canReply: row.canReply,
     canDelete: row.canDelete,
+    // Older Edge deploys do not send it: they only served Facebook.
+    canLike: row.canLike ?? true,
     likedByPage: row.likedByPage,
     isHidden: row.isHidden,
     parentId: row.parentId,

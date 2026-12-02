@@ -8,6 +8,8 @@ export type PostComment = {
   replyCount: number
   canReply: boolean
   canDelete: boolean
+  /** Instagram has no « J’aime » on comments through the API. */
+  canLike: boolean
   likedByPage: boolean
   isHidden: boolean
   parentId: string | null

@@ -25,7 +25,7 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ error: 'Unauthorized' }, 401)
     }
 
-    const body = (await req.json()) as {
+    const body = (await req.json().catch(() => ({}))) as {
       conversationId?: string
       text?: string
     }
@@ -91,7 +91,7 @@ async function handle(req: Request): Promise<Response> {
     }
 
     const sentAt = new Date().toISOString()
-    const { data: row } = await admin
+    const { data: row, error: rowError } = await admin
       .from('social_messages')
       .insert({
         conversation_id: conversation.id,
@@ -104,6 +104,11 @@ async function handle(req: Request): Promise<Response> {
       })
       .select('id')
       .single()
+    // Sending must not depend on this row (e.g. a status the live enum
+    // lacks): without it, the message is recorded after Meta accepts it.
+    if (rowError || !row) {
+      console.error('meta-send-message: queued insert failed', rowError?.message)
+    }
 
     const res = await fetch(
       `https://graph.facebook.com/${GRAPH_VERSION}/${channel.meta_page_id}/messages`,
@@ -120,7 +125,7 @@ async function handle(req: Request): Promise<Response> {
         }),
       },
     )
-    const json = await res.json()
+    const json = await res.json().catch(() => ({}))
 
     if (!res.ok) {
       // Le détail Graph reste côté serveur ; le client ne voit qu'un libellé.
@@ -134,11 +139,28 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ error: "L'envoi a été refusé par Meta." }, 502)
     }
 
+    let messageId = row?.id ?? null
     if (row) {
       await admin
         .from('social_messages')
         .update({ status: 'sent', meta_message_id: json?.message_id ?? null })
         .eq('id', row.id)
+    } else {
+      const { data: sentRow } = await admin
+        .from('social_messages')
+        .insert({
+          conversation_id: conversation.id,
+          workspace_id: conversation.workspace_id,
+          direction: 'out',
+          body: text,
+          media_urls: [],
+          status: 'sent',
+          meta_message_id: json?.message_id ?? null,
+          sent_at: sentAt,
+        })
+        .select('id')
+        .maybeSingle()
+      messageId = sentRow?.id ?? null
     }
 
     await admin
@@ -146,8 +168,9 @@ async function handle(req: Request): Promise<Response> {
       .update({ last_message_at: sentAt })
       .eq('id', conversation.id)
 
-    return jsonResponse({ ok: true, messageId: row?.id ?? null })
-  } catch {
+    return jsonResponse({ ok: true, messageId })
+  } catch (error) {
+    console.error('meta-send-message', String(error))
     return jsonResponse({ error: 'Request failed' }, 500)
   }
 }

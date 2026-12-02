@@ -1,8 +1,12 @@
 import { getConfig } from '../_shared/config.ts'
 import { jsonResponse, withCors } from '../_shared/cors.ts'
+import { safeEqual } from '../_shared/guards.ts'
 import {
+  claimJob,
+  failStaleJobs,
   finalizePostStatus,
   publishToChannel,
+  settleRun,
 } from '../_shared/metaPublish.ts'
 import { createAdminClient } from '../_shared/supabase.ts'
 
@@ -15,17 +19,27 @@ type JobRow = {
   attempts: number
 }
 
+/** Jobs looked at per invocation (cron fires every minute). */
+const BATCH_SIZE = 40
+
+/**
+ * Stop claiming new jobs after this. An IG video can take ~30 s; the Edge
+ * wall clock is 150 s (free) / 400 s (paid). Unclaimed jobs stay `pending`
+ * for the next tick instead of being stranded `running`.
+ */
+const TIME_BUDGET_MS = 90_000
+
 async function authorize(req: Request): Promise<boolean> {
   const cronHeader = req.headers.get('x-cron-secret')
   if (cronHeader) {
     const expected = await getConfig('PUBLISH_CRON_SECRET')
-    return Boolean(expected && cronHeader === expected)
+    return Boolean(expected && safeEqual(cronHeader, expected))
   }
 
   const auth = req.headers.get('Authorization')
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (auth?.startsWith('Bearer ') && serviceKey) {
-    return auth.slice('Bearer '.length) === serviceKey
+    return safeEqual(auth.slice('Bearer '.length), serviceKey)
   }
   return false
 }
@@ -40,16 +54,19 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ ok: false, error: 'Unauthorized' }, 401)
     }
 
+    const startedAt = Date.now()
+    const outOfTime = () => Date.now() - startedAt > TIME_BUDGET_MS
     const admin = createAdminClient()
-    const nowIso = new Date().toISOString()
+
+    const interrupted = await failStaleJobs(admin)
 
     const { data: dueJobs, error: dueError } = await admin
       .from('marketing_publish_jobs')
       .select('id, workspace_id, post_id, run_id, channel_id, attempts')
       .eq('status', 'pending')
-      .lte('next_attempt_at', nowIso)
+      .lte('next_attempt_at', new Date().toISOString())
       .order('next_attempt_at', { ascending: true })
-      .limit(40)
+      .limit(BATCH_SIZE)
 
     if (dueError) {
       return jsonResponse({ ok: false, error: 'Claim failed' }, 500)
@@ -57,18 +74,8 @@ async function handle(req: Request): Promise<Response> {
 
     const jobs = (dueJobs ?? []) as JobRow[]
     if (jobs.length === 0) {
-      return jsonResponse({ ok: true, processed: 0, runs: 0 })
+      return jsonResponse({ ok: true, processed: 0, runs: 0, interrupted })
     }
-
-    const jobIds = jobs.map((j) => j.id)
-    await admin
-      .from('marketing_publish_jobs')
-      .update({
-        status: 'running',
-        updated_at: nowIso,
-      })
-      .in('id', jobIds)
-      .eq('status', 'pending')
 
     const byRun = new Map<string, JobRow[]>()
     for (const job of jobs) {
@@ -82,16 +89,20 @@ async function handle(req: Request): Promise<Response> {
     let runsDone = 0
 
     for (const group of byRun.values()) {
+      if (outOfTime()) break
       const first = group[0]
       const postId = first.post_id
       const runId = first.run_id
+      const pendingIds = group.map((j) => j.id)
 
+      // Same workspace as the job: jobs are inserted by clients.
       const { data: post } = await admin
         .from('marketing_posts')
         .select(
-          'id, format, caption, link_url, status, marketing_media ( public_url, mime_type )',
+          'id, workspace_id, format, caption, link_url, status, marketing_media ( public_url, mime_type )',
         )
         .eq('id', postId)
+        .eq('workspace_id', first.workspace_id)
         .maybeSingle()
 
       if (!post) {
@@ -102,10 +113,8 @@ async function handle(req: Request): Promise<Response> {
             last_error: 'Publication introuvable',
             updated_at: new Date().toISOString(),
           })
-          .in(
-            'id',
-            group.map((j) => j.id),
-          )
+          .in('id', pendingIds)
+          .eq('status', 'pending')
         continue
       }
 
@@ -116,10 +125,8 @@ async function handle(req: Request): Promise<Response> {
             status: 'cancelled',
             updated_at: new Date().toISOString(),
           })
-          .in(
-            'id',
-            group.map((j) => j.id),
-          )
+          .in('id', pendingIds)
+          .eq('status', 'pending')
         continue
       }
 
@@ -129,28 +136,47 @@ async function handle(req: Request): Promise<Response> {
         | null
       const media = Array.isArray(mediaRaw) ? (mediaRaw[0] ?? null) : mediaRaw
 
-      if (runId) {
-        await admin
-          .from('marketing_post_runs')
-          .update({
-            status: 'publishing',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', runId)
-      }
-
-      await admin
-        .from('marketing_posts')
-        .update({
-          status: 'publishing',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', postId)
-
       let published = 0
       let failed = 0
+      let started = false
 
       for (const job of group) {
+        if (outOfTime()) break
+        if (job.workspace_id !== post.workspace_id) {
+          await admin
+            .from('marketing_publish_jobs')
+            .update({
+              status: 'failed',
+              last_error: 'Espace de travail incohérent',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', job.id)
+            .eq('status', 'pending')
+          continue
+        }
+        // « Publier maintenant » or an overlapping tick may own it already.
+        if (!(await claimJob(admin, job.id))) continue
+
+        if (!started) {
+          started = true
+          if (runId) {
+            await admin
+              .from('marketing_post_runs')
+              .update({
+                status: 'publishing',
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', runId)
+          }
+          await admin
+            .from('marketing_posts')
+            .update({
+              status: 'publishing',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', postId)
+        }
+
         processed += 1
         const attempts = (job.attempts ?? 0) + 1
 
@@ -173,6 +199,7 @@ async function handle(req: Request): Promise<Response> {
         }
 
         const result = await publishToChannel(admin, {
+          workspaceId: post.workspace_id,
           channelId: job.channel_id,
           caption: post.caption,
           linkUrl: post.link_url,
@@ -236,29 +263,10 @@ async function handle(req: Request): Promise<Response> {
         }
       }
 
-      const runStatus =
-        published > 0 && failed > 0
-          ? 'partial'
-          : published > 0
-            ? 'published'
-            : 'failed'
+      if (!started) continue
 
-      if (runId) {
-        // Keep run pending if some jobs are still retrying.
-        const { count: stillPending } = await admin
-          .from('marketing_publish_jobs')
-          .select('id', { count: 'exact', head: true })
-          .eq('run_id', runId)
-          .eq('status', 'pending')
-
-        await admin
-          .from('marketing_post_runs')
-          .update({
-            status: (stillPending ?? 0) > 0 ? 'publishing' : runStatus,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', runId)
-      }
+      // Stays « En cours » while some jobs are still retrying.
+      if (runId) await settleRun(admin, runId)
 
       await finalizePostStatus(admin, postId, published, failed)
       runsDone += 1
@@ -268,8 +276,10 @@ async function handle(req: Request): Promise<Response> {
       ok: true,
       processed,
       runs: runsDone,
+      interrupted,
     })
-  } catch {
+  } catch (error) {
+    console.error('meta-publish-worker', String(error))
     return jsonResponse({ ok: false, error: 'Worker failed' }, 500)
   }
 }

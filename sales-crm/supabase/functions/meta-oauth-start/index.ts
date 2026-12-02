@@ -1,5 +1,6 @@
 import { getConfig } from '../_shared/config.ts'
 import { ALLOWED_ORIGINS, jsonResponse, withCors } from '../_shared/cors.ts'
+import { isUuid, safeReturnPath } from '../_shared/guards.ts'
 import { createAdminClient, createUserClient } from '../_shared/supabase.ts'
 
 const GRAPH_VERSION = 'v22.0'
@@ -46,11 +47,11 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ error: 'Unauthorized' }, 401)
     }
 
-    const body = (await req.json()) as {
+    const body = (await req.json().catch(() => ({}))) as {
       workspaceId?: string
       returnTo?: string
     }
-    if (!body.workspaceId) {
+    if (!isUuid(body.workspaceId)) {
       return jsonResponse({ error: 'workspaceId required' }, 400)
     }
 
@@ -75,9 +76,8 @@ async function handle(req: Request): Promise<Response> {
     }
 
     const admin = createAdminClient()
-    const returnTo = body.returnTo?.startsWith('/')
-      ? body.returnTo
-      : '/?page=channels'
+    // `//evil.com` also starts with « / »: only same-site paths are kept.
+    const returnTo = safeReturnPath(body.returnTo, '/?page=channels')
     const appOrigin = new URL(redirectUri).origin
 
     const { data: stateRow, error: stateError } = await admin

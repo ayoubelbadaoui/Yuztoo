@@ -2,6 +2,7 @@ import {
   BarChart3,
   Image,
   LayoutDashboard,
+  LogOut,
   Moon,
   Newspaper,
   ReceiptText,
@@ -38,10 +39,11 @@ const icons: Record<CmsViewId | CmsPlannedViewId, ElementType> = {
 type Props = {
   activeId: CmsViewId
   onSelect: (id: CmsViewId) => void
+  onLogout: () => void
   children: ReactNode
 }
 
-export function CmsAppShell({ activeId, onSelect, children }: Props) {
+export function CmsAppShell({ activeId, onSelect, onLogout, children }: Props) {
   const { theme, toggleTheme } = useTheme()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const activeTitle = cmsPageTitle(activeId)
@@ -115,6 +117,18 @@ export function CmsAppShell({ activeId, onSelect, children }: Props) {
             acheteurs. Pipeline leads = Sales CRM.
           </p>
         )}
+
+        <div className="border-t border-border p-2">
+          <button
+            type="button"
+            onClick={onLogout}
+            title="Déconnexion"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <LogOut className="size-4 shrink-0" strokeWidth={1.5} />
+            {sidebarOpen && <span className="truncate">Déconnexion</span>}
+          </button>
+        </div>
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

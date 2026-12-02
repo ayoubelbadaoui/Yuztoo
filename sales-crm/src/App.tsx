@@ -123,7 +123,7 @@ export default function App() {
     )
   }
 
-  if (cmsMode) return <CmsApp />
+  if (cmsMode) return <CmsApp onLogout={() => void logout()} />
 
   const activeMembership =
     session?.memberships.find(

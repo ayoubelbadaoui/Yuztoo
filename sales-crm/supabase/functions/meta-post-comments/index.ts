@@ -1,28 +1,22 @@
 import { jsonResponse, withCors } from '../_shared/cors.ts'
+import { isMetaId, isUuid } from '../_shared/guards.ts'
+import {
+  type ChannelKind,
+  type CrmComment,
+  commentIds,
+  commentsListPath,
+  commentsUnsupportedMessage,
+  type GraphComment,
+  mapComments,
+  replyPath,
+} from '../_shared/metaComments.ts'
 import { createAdminClient, createUserClient } from '../_shared/supabase.ts'
 
 const GRAPH_VERSION = 'v22.0'
 
-const COMMENT_FIELDS =
-  'id,from{id,name},message,created_time,like_count,comment_count,can_comment,can_remove,can_hide,is_hidden,user_likes,parent{id}'
+const ACTIONS = new Set(['list', 'reply', 'delete', 'like', 'unlike'] as const)
 
 type Action = 'list' | 'reply' | 'delete' | 'like' | 'unlike'
-
-type GraphComment = {
-  id?: string
-  message?: string
-  created_time?: string
-  like_count?: number
-  comment_count?: number
-  can_comment?: boolean
-  can_remove?: boolean
-  can_hide?: boolean
-  is_hidden?: boolean
-  user_likes?: boolean
-  from?: { id?: string; name?: string }
-  parent?: { id?: string }
-  comments?: { data?: GraphComment[] }
-}
 
 async function graphGet<T>(
   path: string,
@@ -31,7 +25,7 @@ async function graphGet<T>(
   const res = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  const json = await res.json()
+  const json = await res.json().catch(() => ({}))
   if (!res.ok) {
     return { ok: false, message: json?.error?.message ?? 'Graph GET failed' }
   }
@@ -62,39 +56,6 @@ async function graphSend<T>(
   return { ok: true, data: json as T }
 }
 
-function mapComment(row: GraphComment) {
-  return {
-    id: row.id ?? '',
-    message: row.message ?? '',
-    createdAt: row.created_time ?? new Date().toISOString(),
-    fromName: row.from?.name ?? 'Utilisateur',
-    fromId: row.from?.id ?? null,
-    likeCount: row.like_count ?? 0,
-    replyCount: row.comment_count ?? row.comments?.data?.length ?? 0,
-    canReply: row.can_comment !== false,
-    canDelete: row.can_remove !== false,
-    likedByPage: Boolean(row.user_likes),
-    isHidden: Boolean(row.is_hidden),
-    parentId: row.parent?.id ?? null,
-    replies: (row.comments?.data ?? []).map((reply) => ({
-      ...mapComment(reply),
-      replies: [],
-    })),
-  }
-}
-
-function commentsUnsupportedMessage(graphMessage: string): string | null {
-  const lower = graphMessage.toLowerCase()
-  if (
-    lower.includes('nonexisting field (comments)') ||
-    lower.includes('nonexisting field(comments)') ||
-    lower.includes('unsupported get request')
-  ) {
-    return 'Les commentaires ne sont pas disponibles sur ce type de publication Meta (ex. Story).'
-  }
-  return null
-}
-
 async function assertMember(
   authHeader: string,
   workspaceId: string,
@@ -123,6 +84,29 @@ function bizError(error: string) {
   return jsonResponse({ ok: false, error }, 200)
 }
 
+/** Loads the comments of one published post as the CRM shows them. */
+async function listComments(
+  kind: ChannelKind,
+  objectId: string,
+  token: string,
+): Promise<
+  | { ok: true; comments: CrmComment[] }
+  | { ok: false; message: string; unsupported: string | null }
+> {
+  const listed = await graphGet<{ data?: GraphComment[] }>(
+    commentsListPath(kind, objectId),
+    token,
+  )
+  if (!listed.ok) {
+    return {
+      ok: false,
+      message: listed.message,
+      unsupported: commentsUnsupportedMessage(listed.message),
+    }
+  }
+  return { ok: true, comments: mapComments(kind, listed.data.data ?? []) }
+}
+
 async function handle(req: Request): Promise<Response> {
   try {
     if (req.method !== 'POST') {
@@ -134,7 +118,7 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ ok: false, error: 'Unauthorized' }, 401)
     }
 
-    const body = (await req.json()) as {
+    const body = (await req.json().catch(() => ({}))) as {
       action?: Action
       workspaceId?: string
       postId?: string
@@ -145,6 +129,18 @@ async function handle(req: Request): Promise<Response> {
 
     if (!body.action || !body.workspaceId || !body.postId || !body.channelId) {
       return bizError('action, workspaceId, postId, channelId required')
+    }
+    if (!ACTIONS.has(body.action)) {
+      return bizError('Unknown action')
+    }
+    if (!isUuid(body.workspaceId) || !isUuid(body.postId) || !isUuid(body.channelId)) {
+      return bizError('Identifiants invalides')
+    }
+    // Pasted into a Graph path with the page token: digits only, so it can
+    // never point at another object (a page post, `me/accounts`, …).
+    const commentId = body.commentId?.trim() || null
+    if (commentId && !isMetaId(commentId)) {
+      return bizError('Commentaire invalide')
     }
 
     const member = await assertMember(authHeader, body.workspaceId)
@@ -188,12 +184,15 @@ async function handle(req: Request): Promise<Response> {
 
     const { data: channel } = await admin
       .from('marketing_channels')
-      .select('id, kind, workspace_id')
+      .select('id, kind, workspace_id, status')
       .eq('id', body.channelId)
       .eq('workspace_id', body.workspaceId)
       .maybeSingle()
     if (!channel) {
       return bizError('Compte introuvable')
+    }
+    if (channel.status === 'disconnected') {
+      return bizError('Ce compte est déconnecté : reconnectez-le pour gérer les commentaires.')
     }
 
     const { data: cred } = await admin
@@ -205,34 +204,43 @@ async function handle(req: Request): Promise<Response> {
       return bizError('Jeton Meta manquant')
     }
 
-    const token = cred.access_token
-    const objectId = target.meta_post_id
+    const token = cred.access_token as string
+    const objectId = target.meta_post_id as string
+    const kind = channel.kind as ChannelKind
 
     if (body.action === 'list') {
-      const nested =
-        channel.kind === 'instagram'
-          ? COMMENT_FIELDS
-          : `${COMMENT_FIELDS},comments.limit(25){${COMMENT_FIELDS}}`
-      const listed = await graphGet<{ data?: GraphComment[] }>(
-        `/${objectId}/comments?filter=stream&limit=50&fields=${encodeURIComponent(nested)}`,
-        token,
-      )
+      const listed = await listComments(kind, objectId, token)
       if (!listed.ok) {
-        const unsupported = commentsUnsupportedMessage(listed.message)
-        if (unsupported) {
+        if (listed.unsupported) {
           return jsonResponse({
             ok: true,
             comments: [],
             unsupported: true,
-            error: unsupported,
+            error: listed.unsupported,
           })
         }
         return bizError(listed.message)
       }
-      return jsonResponse({
-        ok: true,
-        comments: (listed.data.data ?? []).map(mapComment),
-      })
+      return jsonResponse({ ok: true, comments: listed.comments })
+    }
+
+    if ((body.action === 'like' || body.action === 'unlike') && kind === 'instagram') {
+      return bizError('Instagram ne permet pas d’aimer un commentaire via l’API Meta.')
+    }
+    if (body.action !== 'reply' && !commentId) {
+      return bizError('commentId required')
+    }
+
+    // Acting on a comment: it must be one this post shows, not any object
+    // the page token can reach.
+    if (commentId) {
+      const listed = await listComments(kind, objectId, token)
+      if (!listed.ok) {
+        return bizError(listed.unsupported ?? listed.message)
+      }
+      if (!commentIds(listed.comments).has(commentId)) {
+        return bizError('Commentaire introuvable sur cette publication')
+      }
     }
 
     if (body.action === 'reply') {
@@ -240,10 +248,9 @@ async function handle(req: Request): Promise<Response> {
       if (!message) {
         return bizError('Message vide')
       }
-      const parentId = body.commentId?.trim() || objectId
       const created = await graphSend<{ id?: string }>(
         'POST',
-        `/${parentId}/comments`,
+        replyPath(kind, objectId, commentId),
         token,
         { message },
       )
@@ -256,12 +263,9 @@ async function handle(req: Request): Promise<Response> {
     }
 
     if (body.action === 'delete') {
-      if (!body.commentId) {
-        return bizError('commentId required')
-      }
       const deleted = await graphSend<{ success?: boolean }>(
         'DELETE',
-        `/${body.commentId}`,
+        `/${commentId}`,
         token,
       )
       if (!deleted.ok) {
@@ -270,23 +274,17 @@ async function handle(req: Request): Promise<Response> {
       return jsonResponse({ ok: true })
     }
 
-    if (body.action === 'like' || body.action === 'unlike') {
-      if (!body.commentId) {
-        return bizError('commentId required')
-      }
-      const liked = await graphSend<{ success?: boolean }>(
-        body.action === 'like' ? 'POST' : 'DELETE',
-        `/${body.commentId}/likes`,
-        token,
-      )
-      if (!liked.ok) {
-        return bizError(liked.message)
-      }
-      return jsonResponse({ ok: true })
+    const liked = await graphSend<{ success?: boolean }>(
+      body.action === 'like' ? 'POST' : 'DELETE',
+      `/${commentId}/likes`,
+      token,
+    )
+    if (!liked.ok) {
+      return bizError(liked.message)
     }
-
-    return bizError('Unknown action')
-  } catch {
+    return jsonResponse({ ok: true })
+  } catch (error) {
+    console.error('meta-post-comments', String(error))
     return jsonResponse({ ok: false, error: 'Comment action failed' }, 500)
   }
 }

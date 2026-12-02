@@ -1,4 +1,5 @@
 import { getConfig } from '../_shared/config.ts'
+import { isUuid, safeReturnPath } from '../_shared/guards.ts'
 import { createAdminClient } from '../_shared/supabase.ts'
 
 const GRAPH_VERSION = 'v22.0'
@@ -41,27 +42,32 @@ async function upsertChannel(input: {
   accessToken: string
 }) {
   const admin = createAdminClient()
-  let existingId: string | null = null
+  let existing: { id: string; status: string } | null = null
 
   if (input.kind === 'facebook-page' && input.metaPageId) {
     const { data } = await admin
       .from('marketing_channels')
-      .select('id')
+      .select('id, status')
       .eq('workspace_id', input.workspaceId)
       .eq('kind', 'facebook-page')
       .eq('meta_page_id', input.metaPageId)
       .maybeSingle()
-    existingId = data?.id ?? null
+    existing = data ?? null
   } else if (input.kind === 'instagram' && input.metaIgId) {
     const { data } = await admin
       .from('marketing_channels')
-      .select('id')
+      .select('id, status')
       .eq('workspace_id', input.workspaceId)
       .eq('kind', 'instagram')
       .eq('meta_ig_id', input.metaIgId)
       .maybeSingle()
-    existingId = data?.id ?? null
+    existing = data ?? null
   }
+
+  // Legacy flow (no per-card reconnect): a channel disconnected on purpose
+  // stays disconnected, as in meta-oauth-complete.
+  if (existing?.status === 'disconnected') return null
+  const existingId = existing?.id ?? null
 
   const row = {
     workspace_id: input.workspaceId,
@@ -122,15 +128,17 @@ Deno.serve(async (req) => {
         `<p>Meta authorization was cancelled.</p><p><a href="${appOrigin}">Back to CRM</a></p>`,
       )
     }
-    if (!code || !state) {
+    if (!code || !isUuid(state)) {
       return html('Invalid', '<p>Missing OAuth code or state.</p>')
     }
 
+    // Single use: delete-and-return in one statement.
     const admin = createAdminClient()
     const { data: stateRow } = await admin
       .from('meta_oauth_states')
-      .select('id, workspace_id, user_id, return_to, expires_at')
+      .delete()
       .eq('id', state)
+      .select('id, workspace_id, user_id, return_to, expires_at')
       .maybeSingle()
 
     if (!stateRow || new Date(stateRow.expires_at) < new Date()) {
@@ -139,8 +147,6 @@ Deno.serve(async (req) => {
         '<p>OAuth session expired. Try again from the CRM.</p>',
       )
     }
-
-    await admin.from('meta_oauth_states').delete().eq('id', state)
 
     const tokenUrl = new URL(
       `https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token`,
@@ -217,7 +223,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    const returnPath = stateRow.return_to || '/?page=channels'
+    // `//evil.com` would leave the CRM origin: same-site paths only.
+    const returnPath = safeReturnPath(stateRow.return_to, '/?page=channels')
     const dest = new URL(returnPath, appOrigin)
     dest.searchParams.set('meta_connected', '1')
     return Response.redirect(dest.toString(), 302)
